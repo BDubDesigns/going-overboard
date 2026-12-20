@@ -212,7 +212,9 @@ for(let i=0;i<300;i++){frame();const k=L.cellAt(H,cr.x,cr.z);assert(ZS.has(k.c+'
 ui.crabRand=()=>0.1;ui.clearBar();ui.gain('wood',10);
 for(let tries=0;tries<12;tries++){spot=tileAt(cr,0.4,1.2,tries%2===0)||tileAt(cr,0.3,1.5,false);stand(spot.p.x,spot.p.z);frame(2);if(ui.target&&ui.target.kind==='crab')break;frame(30);}
 assert.strictEqual(ui.target&&ui.target.kind,'crab','button targets the crab');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Bonk');
-let bonks=0;for(let k=0;k<20&&cr.s.hp>0;k++){const hp=cr.s.hp;if(dist(cr)>1.5)stand(cr.x+0.9,cr.z);tap();for(let j=0;j<60&&cr.s.hp===hp;j++)frame();if(cr.s.hp<hp)bonks++;frame(10);}
+// tap only while the button targets the crab: if it wanders next to a rock, the nearest thing can be the rock
+const onCrab=()=>{if(dist(cr)<=1.5&&ui.target&&ui.target.kind==='crab')return true;for(const[ox,oz]of[[0.9,0],[-0.9,0],[0,0.9],[0,-0.9],[0.65,0.65],[-0.65,0.65],[0.65,-0.65],[-0.65,-0.65]]){const x=cr.x+ox,z=cr.z+oz;if(!L.canStand(H,x,z))continue;stand(x,z);if(ui.target&&ui.target.kind==='crab')return true;}return false;};
+let bonks=0;for(let k=0;k<20&&cr.s.hp>0;k++){const hp=cr.s.hp;if(!onCrab()){frame(10);continue;}tap();for(let j=0;j<60&&cr.s.hp===hp;j++)frame();if(cr.s.hp<hp)bonks++;frame(10);}
 assert.strictEqual(bonks,3,'three bonks');assert(cr.s.hp===0&&!cr.root.visible,'crab poofs');
 ui.crabPause=true;frame(60);sweep();
 assert(has('meat')===1&&has('shellIntact')===1&&has('claw')===1,'picked up meat, a whole shell and a claw ('+JSON.stringify(ui.bar)+')');
