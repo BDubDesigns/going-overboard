@@ -1,0 +1,141 @@
+name: CI
+
+# Once per change: pull requests, and main after a merge. Branch pushes without a PR would run the
+# whole suite a second time, alongside the PR's own run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A newer push to a PR replaces its run; every merge to main is checked on its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+  # The e2e tests split across machines by each test's measured time (qc-kit's e2e-shards). This
+  # finds the timings recorded by main's latest run, once, so every shard plans the same split, and
+  # works out how many machines this run needs: the fewest that keep each under 4 minutes of tests,
+  # at most 8 (a run is then 11 jobs, and GitHub's free plan runs 20 at once: two PRs side by side).
+  timings:
+    runs-on: ubuntu-latest
+    permissions: { actions: read }
+    outputs:
+      artifact: ${{ steps.find.outputs.artifact }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: find
+        uses: BDubDesigns/qc-kit/actions/find-timings@v0.3.0
+      - id: plan
+        uses: BDubDesigns/qc-kit/actions/plan-machines@v0.3.0
+        with:
+          artifact: ${{ steps.find.outputs.artifact }}
+          target-minutes: 4
+          max: 8
+          # A new game has a handful of tests: one machine till main has timed them.
+          fallback: 1
+
+  # The browser tests render 3D in software, so they're the slow part. As many machines as the
+  # timings job planned; it grows and shrinks with the tests.
+  e2e:
+    needs: timings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { actions: read, contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.timings.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      # The image has every library the headless shell needs but ALSA; --with-deps also installs
+      # CJK and X fonts and a full Chrome the tests never launch.
+      - run: sudo apt-get install -y --no-install-recommends libasound2t64
+      - run: npx playwright install --only-shell chromium
+      - uses: BDubDesigns/qc-kit/actions/download-timings@v0.3.0
+        with:
+          artifact: ${{ needs.timings.outputs.artifact }}
+      - run: npx playwright test --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          PW_TIMINGS: e2e-timings/e2e-timings.json
+          PW_TIMES_OUT: e2e-times/shard-${{ matrix.shard }}.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-times-${{ matrix.shard }}
+          path: e2e-times
+          if-no-files-found: ignore
+          retention-days: 1
+      - uses: actions/upload-artifact@v7
+        if: failure() || cancelled()
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+  # The one check branch protection requires for e2e: it passes only if every machine did, so
+  # protection never changes as the machine count does. always(), not !cancelled(): a required
+  # check that's skipped counts as passed, so the gate must run and fail instead.
+  e2e-passed:
+    needs: e2e
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.e2e.result }}" = success
+
+  # Folds this run's test times into the running averages, for the next run's split.
+  record-timings:
+    needs: [timings, e2e]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - uses: BDubDesigns/qc-kit/actions/download-timings@v0.3.0
+        with:
+          artifact: ${{ needs.timings.outputs.artifact }}
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: e2e-times-*
+          path: e2e-times
+          merge-multiple: true
+      - run: |
+          shopt -s nullglob
+          times=(e2e-times/*.json)
+          if [ ${#times[@]} -eq 0 ]; then echo "No shard measured anything"; exit 0; fi
+          npx qc-merge-timings e2e-timings.json e2e-timings/e2e-timings.json "${times[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-timings
+          path: e2e-timings.json
+          if-no-files-found: ignore
+          retention-days: 90
