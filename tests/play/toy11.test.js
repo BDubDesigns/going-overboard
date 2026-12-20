@@ -16,7 +16,10 @@ const L=createRules(data);
 assert.deepStrictEqual(L.GUIDE_IDS,['owliver']);assert.strictEqual(L.GUIDES.owliver.name,'John Owliver');
 assert.strictEqual(L.pickGuide(()=>0.999),'owliver');assert.strictEqual(L.pickGuide(()=>0),'owliver');
 for(const k of ['hello','nudge','reward','idle'])assert(L.GUIDES.owliver[k].length&&L.GUIDES.owliver[k].every(t=>typeof t==='string'&&t.length<=150),k+' lines short');
-assert(/tap the axe/.test(L.guideLine(L.GUIDES.owliver.hello[3],true))&&/press Space/.test(L.guideLine(L.GUIDES.owliver.hello[3],false)));
+assert(/tap the axe/.test(L.guideLine(L.GUIDES.owliver.hello[4],true))&&/press Space/.test(L.guideLine(L.GUIDES.owliver.hello[4],false)));
+assert.deepStrictEqual(L.GUIDES.owliver.gives,{hello:{line:3,item:'axe'},reward:{line:2,item:'pick'}},'he hands over the fire axe while saying hello, the ice pick with the phone');
+assert(L.ITEMS.axe.name==='Fire axe'&&L.ITEMS.pick.name==='Ice pick','tools off the cruise ship');
+assert(L.bareKit().gear.every(q=>q===null)&&L.giveTool(L.bareKit(),'axe')&&!L.giveTool(L.bareKit(),'wood'),'a bare kit, and only gear can be handed over');
 assert.strictEqual(L.introFrom({}).step,'wake','a brand new island starts with the opening');
 assert.strictEqual(L.introFrom(undefined).step,'wake');
 assert.strictEqual(L.introFrom({opts:{sound:false}}).step,'wake','Start over gets the opening too');
@@ -32,16 +35,37 @@ frame(30);
 assert(ui.doll.body.rotation.x>1.2,'lying facedown ('+ui.doll.body.rotation.x.toFixed(2)+')');
 assert(pb.classList.contains('hide')&&doc.getElementById('hsp').classList.contains('hide'),'no phone and no Horseshoes yet');
 assert(doc.getElementById('gearb').classList.contains('hide'),'no Gear button while you lie there');
+// Dec 20 (Brandon): you wash up with nothing at all, and little birds poke about by you, one pecking at your head
+assert(ui.kit.gear.every(q=>q===null)&&ui.bar.every(q=>q===null),'no items at all: no gear, empty bar');
+assert(!ui.doll.handle.visible&&!ui.doll.axeHead.visible,'empty hands');
+const birds=ui.wakeBirds;assert.strictEqual(birds.length,L.C.WAKE_BIRDS,'little birds on the beach');
+assert(birds.every(b=>b.placed&&!b.gone&&b.root.visible&&b.flee===null),'standing about');
+{ const hp=new g.w.THREE.Vector3();ui.doll.head.getWorldPosition(hp);const pk=birds[0];
+  assert(pk.pecker&&Math.hypot(pk.root.position.x-hp.x,pk.root.position.z-hp.z)<0.1&&pk.root.position.y>hp.y+0.2,'one is perched on top of your head');
+  assert(Math.abs(Math.sin(pk.root.rotation.y))>0.9,'side-on to the camera, so its pecks show in profile');
+  assert(pk.root.scale.x===L.C.BIRD_SIZE,'drawn big enough to see');
+  const cd=ui.camera.position.distanceTo(A.pos);assert(cd<7,'the camera is in close on you ('+cd.toFixed(1)+')');
+  { const v=hp.clone().project(ui.camera);assert(Math.abs(v.x)<0.5&&Math.abs(v.y)<0.5,'your head near the middle of the screen'); }
+  let lo=9,hi=-9;for(let i=0;i<40;i++){frame();lo=Math.min(lo,pk.body.rotation.x);hi=Math.max(hi,pk.body.rotation.x);}
+  assert(hi-lo>L.C.PECK_TILT*0.8,'and pecks at it, big ('+lo.toFixed(2)+' to '+hi.toFixed(2)+')');
+  assert(birds.slice(1).every(b=>Math.hypot(b.root.position.x-A.pos.x,b.root.position.z-A.pos.z)<3),'the rest a few steps off'); }
 ui.openPhone();assert(!ui.phoneOpen,'the phone can\'t open before you have one');
 g.key('t',true);g.key('t',false);assert(!ui.phoneOpen);
 const at0=A.pos.clone();g.key('d',true);frame(30);g.key('d',false);assert(A.pos.distanceTo(at0)<0.01,'can\'t walk facedown');
-frame(130);assert(/wake up/.test(doc.getElementById('hint').textContent),'tells you how to wake: '+doc.getElementById('hint').textContent);
-// tap anywhere to wake
-{ const pe=(t)=>{const e=new g.w.MouseEvent(t,{clientX:200,clientY:300,bubbles:true});e.pointerId=1;e.pointerType='touch';return e;};
-  doc.getElementById('c').dispatchEvent(pe('pointerdown'));g.w.dispatchEvent(pe('pointerup'));
-  assert.strictEqual(ui.intro.step,'wake');}
-frame(60);assert(Math.abs(ui.doll.body.rotation.x)<0.05,'up on your feet');
-frame(80);assert.strictEqual(ui.intro.step,'meet');assert(ui.gd.on&&ui.gd.fly,'your guide flies in');
+const pe=(t)=>{const e=new g.w.MouseEvent(t,{clientX:200,clientY:300,bubbles:true});e.pointerId=1;e.pointerType='touch';return e;};
+const tapScreen=()=>{doc.getElementById('c').dispatchEvent(pe('pointerdown'));g.w.dispatchEvent(pe('pointerup'));};
+// out cold at first: taps (and Space) do nothing for the first WAKE_LOCK seconds (75 frames so far: about 1.2 s)
+tapScreen();g.key(' ',true);g.key(' ',false);frame(30);
+assert(ui.doll.body.rotation.x>1.2&&birds.every(b=>b.flee===null),'too soon: still facedown, the birds stay');
+assert(!/wake up/.test(doc.getElementById('hint').textContent),'no wake-up tip yet');
+frame(Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-105);assert(/wake up/.test(doc.getElementById('hint').textContent),'then it tells you how to wake: '+doc.getElementById('hint').textContent);
+// tap anywhere to wake: the birds fly off
+const y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
+frame(30);assert(birds.every((b,i)=>b.flee>0&&b.root.position.y>y0[i]+0.4),'the birds take off');
+frame(30);assert(Math.abs(ui.doll.body.rotation.x)<0.05,'up on your feet');
+assert(ui.camera.position.distanceTo(A.pos)>8,'the camera eases back out as you get up');
+frame(Math.ceil(L.C.BIRD_FLEE/0.016));assert(ui.wakeBirds.length===0&&birds.every(b=>!b.root.parent),'and they are gone');
+frame(Math.max(0,80-Math.ceil(L.C.BIRD_FLEE/0.016)));assert.strictEqual(ui.intro.step,'meet');assert(ui.gd.on&&ui.gd.fly,'your guide flies in');
 for(let i=0;i<300&&!ui.talk;i++)frame();
 assert(ui.talk&&!ui.gd.fly,'they land and start talking');
 const dist=Math.hypot(ui.gd.pos.x-A.pos.x,ui.gd.pos.z-A.pos.z);assert(dist>1.5&&dist<3.8,'they land beside you ('+dist.toFixed(2)+')');
@@ -58,10 +82,13 @@ const part=tx().length;assert(part>0&&part<L.GUIDES.owliver.hello[0].length,'typ
 g.key(' ',true);g.key(' ',false);assert.strictEqual(tx(),L.GUIDES.owliver.hello[0],'one tap finishes the line');
 frame(2);assert(talkEl.classList.contains('ready'),'ready for the next line');
 g.key(' ',true);g.key(' ',false);frame(2);assert.strictEqual(ui.talk.i,1,'next line');
+assert(!L.equipped(ui.kit,'axe'),'no axe yet');
 g.key('d',true);frame(20);g.key('d',false);const at1=A.pos.clone();frame(5);g.key('d',true);frame(20);g.key('d',false);assert(A.pos.distanceTo(at1)<0.01,'you stay put while they talk');
 // tap through the rest
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
 assert(!ui.talk&&ui.intro.step==='job','the job starts');
+assert(L.equipped(ui.kit,'axe')==='axe'&&!L.equipped(ui.kit,'pick'),'he handed you the fire axe, and only that');
+assert(ui.doll.axeHead.visible&&ui.doll.axeHead.material.color.getHex()===data.look.palette.fireAxe,'the red fire axe in your hand');
 const job=doc.getElementById('job');assert(!job.classList.contains('hide')&&/Chop down a tree/.test(job.textContent)&&/0\/1/.test(job.textContent),'the job shows');
 assert(pb.classList.contains('hide'),'still no phone');
 // chat while on the job: a nudge
@@ -84,6 +111,7 @@ assert(Math.hypot(ui.gd.pos.x-A.pos.x,ui.gd.pos.z-A.pos.z)<3.8,'right beside you
 assert(job.classList.contains('hide'),'the job is done');
 ui.nextTalk();ui.nextTalk();frame(2);
 assert(ui.hasPhone()&&!pb.classList.contains('hide')&&!doc.getElementById('hsp').classList.contains('hide'),'the phone, handed over on the gift line');
+assert(!L.equipped(ui.kit,'pick'),'no ice pick yet');ui.nextTalk();ui.nextTalk();frame(2);assert.strictEqual(L.equipped(ui.kit,'pick'),'pick','the ice pick comes with the phone');
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
 assert.strictEqual(ui.intro.step,'done');assert(/Phone/.test(doc.getElementById('hint').textContent),'a word about the phone');
 for(let i=0;i<300&&ui.gd.fly;i++)frame();

@@ -88,6 +88,20 @@ export const tuning = {
   SHELL_DUR: 15, // ...for this many hits, then it's cracked until you fix it
   ARMOR_LOW: 4, // a tip when this many hits are left
   SHELL_FIX: 2, // cracked shells that fix crab shell armor at the workbench
+  // The opening: you lie facedown on the beach while little birds poke about, and a tap only wakes you
+  // once WAKE_LOCK seconds have gone by (Brandon, Dec 20). The birds fly off when you wake.
+  WAKE_LOCK: 3, // seconds a new island ignores taps before one wakes you
+  WAKE_BIRDS: 3, // little birds on the beach by you; the first one pecks at your head
+  BIRD_PECK: 0.55, // seconds between pecks
+  BIRD_FLEE: 1.6, // seconds the birds take to fly off and vanish
+  BIRD_SIZE: 1.7, // how big the birds are drawn (1: about a third of your height standing)
+  PECK_TILT: 1.15, // how far a bird pitches forward on each peck, radians: big, so it reads on a phone
+  // While you lie there the camera comes in close and low on your head, so the pecking shows (Brandon, Dec 20);
+  // on the waking tap it eases back to the normal walking camera
+  WAKE_CAM_UP: 3.2, // camera height above you
+  WAKE_CAM_BACK: 4.4, // ...and how far toward the screen (the normal camera is 11.5 and 11.5)
+  WAKE_CAM_AHEAD: 0.6, // it looks at this far ahead of your middle, toward your head
+  WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
   // The seeds the day's picks hash from (the same game day always gives the same island). Changing one
   // reshuffles every island's daily layout, so they live here, not in code.
   ROCK_SEED: [7919, 13] as [number, number],

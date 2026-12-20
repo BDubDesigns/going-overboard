@@ -599,6 +599,15 @@ export function createRules(data: GameData) {
     wear: [],
     dur: {},
   });
+  // A brand new island: you wash up with nothing at all, and your guide hands you your first tool.
+  const bareKit = (): Kit => ({ gear: GEAR.map(() => null), wear: [], dur: {} });
+  // Put a tool someone hands you straight into its gear slot. false if it isn't gear.
+  function giveTool(kit: Kit, id: string): boolean {
+    const g = gearIndex(gearOf(id));
+    if (g < 0) return false;
+    kit.gear[g] = { id, n: 1 };
+    return true;
+  }
   // From a save (checked against the save schema already): keep what fits the data.
   function kitFrom(old: SaveData['kit']): Kit {
     const k = newKit();
@@ -1643,6 +1652,8 @@ export function createRules(data: GameData) {
     sky,
     lightDir,
     newKit,
+    bareKit,
+    giveTool,
     kitFrom,
     axeHits,
     weaponDmg,

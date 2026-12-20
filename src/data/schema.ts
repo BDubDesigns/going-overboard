@@ -224,6 +224,13 @@ const castawaySchema = z.object({
   movedIn: lines.optional(),
   reward: lines.optional(),
   gift: count.optional(),
+  /** Tools the guide hands you: `line` is the line of `hello` (or `reward`) that hands `item` over. */
+  gives: z
+    .object({
+      hello: z.object({ line: count, item: id }).optional(),
+      reward: z.object({ line: count, item: id }).optional(),
+    })
+    .optional(),
   idle: lines,
   cross: z.record(id, z.record(id, lines)).optional(),
   quests: z

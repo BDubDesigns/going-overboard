@@ -32,9 +32,10 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
       voice: 'hoot',
     },
     hello: [
-      "Oh good, you're awake. I was about to start talking to the crabs.",
-      'John Owliver. Fellow castaway. We were both on the S.S. Big Fancy, the cruise that found the one iceberg in a warm ocean.',
+      "Oh good, you're awake. I was about to start talking to the crabs. That little bird had plans for your hair.",
+      'John Owliver. Fellow castaway. We were both on the RMS Gigantic, the cruise that found the one iceberg in a warm ocean.',
       'Nobody got hurt. Pool noodles everywhere. But the ship is now two ships, and that is not what the brochure said.',
+      'You washed up with nothing. Here: this was behind glass that said "Break in case of emergency." I think this counts.',
       'So. We build. Small steps. Chop down a tree for me: walk up to one and {act}.',
     ],
     nudge: [
@@ -44,11 +45,14 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
     reward: [
       "Look at that. Logs! You're basically an economy now.",
       'Here. This washed up with the deck chairs. A phone! It still works, which is more than I can say for the ship.',
+      "And the ice pick from the ship's bar. It's bad at rocks. Rocks are just very confident ice.",
       "Tasks and Goals live in there. Do them and you get Horseshoes. Why horseshoes? I don't make the rules. Well. I do now, apparently.",
       "I'll be by the workbench, reading the news. It's all about us. Go explore.",
     ],
     /** The reward line that hands you the phone. */
     gift: 1,
+    /** You wash up with nothing: he hands you the fire axe while saying hello, and the ice pick with the phone. */
+    gives: { hello: { line: 3, item: 'axe' }, reward: { line: 2, item: 'pick' } },
     idle: [
       'Breaking news: still on an island. More at sunrise.',
       "I'm keeping a list of everything that went wrong on that cruise. It's on its fourth log.",

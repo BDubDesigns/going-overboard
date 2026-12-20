@@ -1044,7 +1044,9 @@ function makeDoll() {
   // tools in the right hand (arms[0] is the doll's right, on -x when facing +z)
   const grip = new THREE.Group(); grip.position.y = -0.3; grip.rotation.x = Math.PI / 4; arms[0].add(grip);
   const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.55, 6), P.trunk, { line: 0.15 }); handle.rotation.x = Math.PI / 2; handle.position.z = 0.22; grip.add(handle);
-  const axeHead = mesh(new THREE.BoxGeometry(0.05, 0.2, 0.14), P.axe, { flat: true, line: 0.12 }); axeHead.position.set(0, -0.08, 0.44); grip.add(axeHead);
+  const axeHead = mesh(new THREE.BoxGeometry(0.05, 0.2, 0.14), P.fireAxe, { flat: true, line: 0.12 }); axeHead.position.set(0, -0.08, 0.44); grip.add(axeHead);
+  // the fire axe off the cruise ship: painted red, with a bare steel edge
+  const edge = mesh(new THREE.BoxGeometry(0.055, 0.035, 0.15), P.axe, { flat: true }); edge.position.y = -0.1; axeHead.add(edge);
   const pickHead = new THREE.Group(); pickHead.position.set(0, 0, 0.46); grip.add(pickHead);
   const pk = mesh(new THREE.BoxGeometry(0.05, 0.42, 0.06), P.axe, { flat: true, line: 0.12 }); pk.rotation.x = 0.0; pickHead.add(pk);
   [1, -1].forEach(s => { const tip = mesh(new THREE.ConeGeometry(0.04, 0.12, 4), P.axe, { flat: true, line: 0.12 }); tip.position.y = s * 0.26; if (s < 0) tip.rotation.x = Math.PI; pickHead.add(tip); });
@@ -1408,7 +1410,7 @@ const touchy = window.matchMedia && matchMedia('(pointer:coarse)').matches;
 function starPath(cx, cy, R, r) { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1) + ' '; } return d + 'Z'; }
 const ICONS = {
   talk: '<path d="M8 13 C8 9 11 6 15 6 H39 C43 6 46 9 46 13 V30 C46 34 43 37 39 37 H25 L14 47 L16 37 H15 C11 37 8 34 8 30 Z" fill="#fff6ee" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><circle cx="18" cy="22" r="3.2" fill="#4a2850"/><circle cx="27" cy="22" r="3.2" fill="#ff4f9a"/><circle cx="36" cy="22" r="3.2" fill="#4a2850"/>',
-  axe: '<path d="M20 44 L36 14" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M20 44 L36 14" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M30 9 C40 6 49 12 49 22 C43 20 37 21 33 24 Z" fill="#eef0f6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
+  axe: '<path d="M20 44 L36 14" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M20 44 L36 14" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M30 9 C40 6 49 12 49 22 C43 20 37 21 33 24 Z" fill="#e0403a" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M39 8.5 C45 10 48.5 15 48.5 20.5" stroke="#eef0f6" stroke-width="3" fill="none" stroke-linecap="round"/>',
   pick: '<path d="M18 46 L34 16" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M18 46 L34 16" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M14 14 C24 6 40 6 48 18 C40 14 26 13 14 14 Z" fill="#eef0f6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
   anchor: '<circle cx="27" cy="12" r="5" fill="#fff6ee" stroke="#4a2850" stroke-width="4"/><path d="M27 17 V45 M17 24 H37 M10 32 C12 42 20 46 27 46 C34 46 42 42 44 32" fill="none" stroke="#4a2850" stroke-width="4.5" stroke-linecap="round"/>',
   hammer: '<path d="M23 46 L31 22" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M23 46 L31 22" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><rect x="17" y="9" width="26" height="13" rx="4" transform="rotate(18 30 15)" fill="#eef0f6" stroke="#4a2850" stroke-width="3"/>',
@@ -1683,7 +1685,7 @@ function start(d) {
   showDay();
   $('jobi').innerHTML = ICONS.axe;
   if (!introStart(d)) showHint(touchy ? 'Drag on the left side to walk' : 'WASD or arrows to walk');
-  else camPos.copy(actor.pos).add(CAM_WALK), camLook.copy(actor.pos);
+  else wakeK = 1, camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD).add(actor.pos), camPos.copy(camFocus).add(CAM_WAKE), camLook.copy(camFocus).add(new THREE.Vector3(0, 0.25, 0));
   castStart(d);
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp,
@@ -3862,7 +3864,7 @@ function updateButton() {
 }
 
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-let rideK = 0; const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
+let rideK = 0, wakeK = 0; const CAM_WAKE = new THREE.Vector3(0, C.WAKE_CAM_UP, C.WAKE_CAM_BACK), camFocus = new THREE.Vector3(); const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
 const CAM_WALK = new THREE.Vector3(0, 11.5, 11.5), CAM_DOCK = new THREE.Vector3(0, 13, 14), CAM_SEA = new THREE.Vector3(6, 12, 15);
 function stepCamera(dt) {
   if (voyage && voyage.cam) {
@@ -3871,9 +3873,12 @@ function stepCamera(dt) {
     camPos.copy(boat.g.position).add(CAM_SEA); camLook.copy(boat.g.position);
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
-    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK);
-    camPos.lerp(actor.pos.clone().add(camOff), Math.min(1, dt * 5));
-    camLook.lerp(actor.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), Math.min(1, dt * 6));
+    // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
+    wakeK += ((intro.step === 'wake' && upT < 0 ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
+    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK);
+    camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK).add(actor.pos);
+    camPos.lerp(camFocus.clone().add(camOff), Math.min(1, dt * 5));
+    camLook.lerp(camFocus.clone().add(new THREE.Vector3(0, 0.6 - 0.35 * wakeK, 0)), Math.min(1, dt * 6));
   }
   camera.position.copy(camPos);
   const amp = (reduced ? 0.06 : 0.28) * shake * shake;
@@ -4073,7 +4078,7 @@ const intro = { step: 'done', guide: 'owliver', phone: true };
 const gd = addNpc('owliver'); // your guide in the world
 let wakeHinted = false, wakeT = -1, upT = -1, introT = 0, jobFelled = false, wakeSpot = null;
 const talkEl = $('talk'), talkN = $('talkn'), talkTx = $('talkt'), jobEl = $('job');
-let talk = null; // { lines, i, shown, end, gift, who }
+let talk = null; // { lines, i, shown, end, gift, give, who }
 const talkOn = () => !!talk;
 const hasPhone = () => intro.phone || intro.step === 'done';
 const introBusy = () => intro.step === 'wake' || intro.step === 'meet' || talkOn(); // you can't walk yet
@@ -4172,10 +4177,11 @@ function faceEachOther(n = gd) {
 // ---- speech bubbles: short lines that type themselves; tap to finish a line, tap again for the next ----
 function startTalk(lines, opts = {}) {
   const who = opts.who || gd;
-  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, gift: opts.gift, blip: 0, who };
+  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, gift: opts.gift, give: opts.give, blip: 0, who };
   talkN.textContent = who.def.name; talkEl.classList.remove('hide', 'ready'); bumpEl(talkEl);
   talkTx.textContent = ''; joyEnd({ pointerId: joy.id }); hideHint();
   if (talk.gift === 0) givePhone();
+  if (talk.give && talk.give.line === 0) giveTool(talk.give.item);
   (Sfx[who.B.voice] || Sfx.hoot)();
 }
 function nextTalk() {
@@ -4186,6 +4192,7 @@ function nextTalk() {
   if (talk.i >= talk.lines.length) { const end = talk.end; talk.who.speaking = false; talk = null; talkEl.classList.add('hide'); if (end) end(); return; }
   talkTx.textContent = ''; talkEl.classList.remove('ready'); bumpEl(talkEl);
   if (talk.i === talk.gift) givePhone();
+  if (talk.give && talk.i === talk.give.line) giveTool(talk.give.item);
 }
 let talkBox = '';
 function stepTalk(dt) {
@@ -4217,21 +4224,33 @@ function givePhone() {
   popText('Phone!', new THREE.Vector3(actor.pos.x, actor.pos.y + 2.6, actor.pos.z), true);
   showPhoneDot();
 }
-function startWake() {
-  intro.step = 'wake'; wakeT = 0; upT = -1; introT = 0;
+// your guide hands you a tool (the opening's fire axe and ice pick): straight into its gear slot, never over a better one
+function giveTool(id) {
+  const slot = L.ITEMS[id] && L.ITEMS[id].gear; if (!slot || L.equipped(kit, slot)) return;
+  L.giveTool(kit, id); showTool(); hudKey = '';
+  popText(L.ITEMS[id].name + '!', new THREE.Vector3(actor.pos.x, actor.pos.y + 2.6, actor.pos.z), true);
+  Sfx.ding(); buzz([10, 40, 10]); log('intro.tool', { id });
+}
+// bare: a brand new island (no gear saved), where you wash up with nothing at all and your guide gives you your
+// first tool (Brandon, Dec 20). A save that already holds gear keeps it.
+function startWake(bare) {
+  intro.step = 'wake'; wakeT = 0; upT = -1; introT = 0; wakeHinted = false;
+  if (bare) { const k = L.bareKit(); kit.gear.splice(0, kit.gear.length, ...k.gear); kit.wear.length = 0; Object.keys(kit.dur).forEach(id => delete kit.dur[id]); showTool(); }
+  makeWakeBirds();
   wakeSpot = wakeSpot || findWakeSpot();
   standAt(0, wakeSpot.x, wakeSpot.z); actor.yaw = Math.PI / 2; placeBoat(0);
   fadeEl.style.background = '#fff6ee'; fadeEl.style.opacity = '1';
   gd.on = false; if (gd.look) gd.look.root.visible = false;
 }
 function wakeUp() {
-  if (intro.step === 'wake' && upT < 0) log('intro.wake', {});
   if (intro.step !== 'wake' || upT >= 0) return;
-  upT = 0; hideHint(); Sfx.pop(2); buzz(8);
+  if (wakeT < C.WAKE_LOCK) return; // still out cold: the first few seconds ignore taps
+  log('intro.wake', {});
+  upT = 0; hideHint(); Sfx.pop(2); buzz(8); scareBirds();
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
-  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startJob }); }, true);
+  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startJob, give: guideData().gives && guideData().gives.hello }); }, true);
 }
 function startJob() {
   intro.step = 'job'; jobFelled = false; showJob(true);
@@ -4255,7 +4274,7 @@ function introEvent(ev) {
 }
 function startReward() {
   intro.step = 'reward'; showJob(false);
-  const go = () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().reward, { gift: guideData().gift, end: finishIntro }); };
+  const go = () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().reward, { gift: guideData().gift, give: guideData().gives && guideData().gives.reward, end: finishIntro }); };
   const far = !gd.on || Math.hypot(gd.pos.x - actor.pos.x, gd.pos.z - actor.pos.z) > 3.6;
   if (far) { const p = besideYou(); flyGuide(p.x, p.z, go); } else go();
 }
@@ -4296,7 +4315,7 @@ function stepIntro(dt, tt) {
     if (wakeT >= 0) {
       wakeT += dt;
       fadeEl.style.opacity = Math.max(0, 1 - wakeT / 2.2).toFixed(3);
-      if (wakeT > 2.2 && upT < 0 && !wakeHinted) { wakeHinted = true; showHint(touchy ? 'Tap to wake up' : 'Press Space to wake up'); }
+      if (wakeT > Math.max(2.2, C.WAKE_LOCK) && upT < 0 && !wakeHinted) { wakeHinted = true; showHint(touchy ? 'Tap to wake up' : 'Press Space to wake up'); }
     }
     if (upT >= 0) {
       upT += dt;
@@ -4308,6 +4327,7 @@ function stepIntro(dt, tt) {
   // twice a second: the top row can change size (fonts arriving, a pill showing), so the quest pill and any tip follow it
   if ((jobPlaceT -= dt) <= 0) { jobPlaceT = 0.5; if (!jobEl.classList.contains('hide')) placeJob(); if (!hint.classList.contains('off')) placeHint(); }
   npcs.forEach(n => stepNpc(n, dt));
+  stepWakeBirds(dt);
 }
 // one castaway's frame: move (fly, walk, belly-slide), then pose the body: its gait while moving, a little idle
 // sway when not, a nod and a moving beak while talking, a squash on landing
@@ -4580,6 +4600,95 @@ function castStart(d) {
   }
 }
 
+// ---- little birds on the beach while you lie there (Brandon, Dec 20): one pecks at your head, the rest poke
+// about in the sand, and they all fly off when you wake. Looks only: they never touch the rules.
+let wakeBirds = [];
+function makeBird() {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const b = mesh(new THREE.SphereGeometry(0.11, 10, 8), P.bird, { line: 0.12 }); b.scale.set(0.9, 0.85, 1.25); b.position.y = 0.17; body.add(b);
+  const belly = mesh(new THREE.SphereGeometry(0.09, 8, 6), P.birdBelly, { cast: false }); belly.scale.set(0.85, 0.7, 1.1); belly.position.set(0, 0.14, 0.03); body.add(belly);
+  const head = new THREE.Group(); head.position.set(0, 0.27, 0.1); body.add(head);
+  head.add(mesh(new THREE.SphereGeometry(0.068, 10, 8), P.bird, { line: 0.12 }));
+  const beak = mesh(new THREE.ConeGeometry(0.02, 0.09, 5), P.beak, { flat: true }); beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.005, 0.1); head.add(beak);
+  [-1, 1].forEach(sd => { const e = mesh(new THREE.SphereGeometry(0.014, 6, 4), P.eye, { cast: false }); e.position.set(sd * 0.04, 0.02, 0.05); head.add(e); });
+  const tail = mesh(new THREE.BoxGeometry(0.09, 0.02, 0.1), P.bird, { flat: true }); tail.position.set(0, 0.2, -0.15); tail.rotation.x = -0.35; body.add(tail);
+  const legs = [-1, 1].map(sd => { const l = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 4), P.beak, { cast: false }); l.position.set(sd * 0.035, 0.05, 0); root.add(l); return l; });
+  const wings = [-1, 1].map(sd => {
+    const w = new THREE.Group(); w.position.set(sd * 0.09, 0.2, 0); body.add(w);
+    const f = mesh(new THREE.SphereGeometry(0.08, 8, 6), P.bird, { line: 0.1 }); f.scale.set(0.25, 0.55, 1.1); f.position.set(sd * 0.02, -0.02, -0.01); w.add(f);
+    w.userData.sd = sd; return w;
+  });
+  root.scale.setScalar(C.BIRD_SIZE); scene.add(root);
+  return { root, body, head, legs, wings, pecker: false, t: 0, flee: null, vel: new THREE.Vector3(), placed: false, gone: false };
+}
+function makeWakeBirds() {
+  clearWakeBirds();
+  for (let i = 0; i < C.WAKE_BIRDS; i++) { const b = makeBird(); b.pecker = i === 0; b.t = i * 0.37; b.root.visible = false; wakeBirds.push(b); }
+}
+function clearWakeBirds() { wakeBirds.forEach(b => scene.remove(b.root)); wakeBirds = []; }
+// where they stand once you're lying there: the first perched on the back of your head, the others close by, on
+// the camera's side so the close-up camera sees them ([ahead, aside]: minus aside is toward the screen)
+const BIRD_SPOTS = [[0.3, -1.0], [1.3, -0.6], [-0.8, -0.9], [1.5, 0.5], [-1.1, 0.4], [0.6, 1.0]];
+// the perch: on top of your head, side-on to the camera so each peck shows in profile
+function perchBird(b) {
+  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
+  b.root.position.set(hp.x, hp.y + 0.27, hp.z); b.root.rotation.y = actor.yaw;
+}
+function placeWakeBirds() {
+  const g = home().g, fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw), sx = fz, sz = -fx;
+  let k = 0;
+  wakeBirds.forEach(b => {
+    let x, z;
+    if (b.pecker) { perchBird(b); b.root.visible = actor.isl === 0; b.placed = true; return; }
+    {
+      for (; k < BIRD_SPOTS.length && x === undefined; k++) {
+        const [f, sd] = BIRD_SPOTS[k], cx = actor.pos.x + fx * f + sx * sd, cz = actor.pos.z + fz * f + sz * sd;
+        if (L.canStand(g, cx, cz, 0.1)) { x = cx; z = cz; }
+      }
+      if (x === undefined) { b.placed = true; b.gone = true; scene.remove(b.root); return; }
+    }
+    const y = L.heightAt(g, x, z); b.root.position.set(x, y === null ? L.HEIGHT.sand : y, z);
+    b.root.rotation.y = Math.atan2(actor.pos.x - x, actor.pos.z - z) + 0.9;
+    b.root.visible = actor.isl === 0; b.placed = true;
+  });
+}
+function scareBirds() {
+  let any = false;
+  wakeBirds.forEach((b, i) => {
+    if (b.gone || b.flee !== null) return;
+    const dx = b.root.position.x - actor.pos.x, dz = b.root.position.z - actor.pos.z, d = Math.hypot(dx, dz) || 1;
+    b.flee = -i * 0.08; // the one at your head goes first, the rest a beat later
+    b.vel.set(dx / d * 3.2, 2.6, dz / d * 3.2); any = true;
+  });
+  if (any) Sfx.whoosh();
+}
+function stepWakeBirds(dt) {
+  if (!wakeBirds.length) return;
+  if (!wakeBirds[0].placed) placeWakeBirds();
+  let left = 0;
+  wakeBirds.forEach(b => {
+    if (b.gone) return;
+    left++; b.t += dt;
+    if (b.flee === null || b.flee < 0) {
+      if (b.flee !== null) b.flee = Math.min(0, b.flee + dt); // waiting its turn to go
+      // on the ground: a quick peck now and then (at your head, or at the sand)
+      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe
+      const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), ph = (b.t % every) / every, pk = ph < 0.3 ? Math.sin(ph / 0.3 * Math.PI) : 0;
+      b.body.rotation.x = pk * C.PECK_TILT; b.head.rotation.x = pk * 0.5;
+      b.body.position.y = (b.pecker ? 0.04 : 0.02) * Math.sin(Math.min(1, ph / 0.12) * Math.PI); // a little hop into each peck
+      b.wings.forEach(w => { w.rotation.z = w.userData.sd * 0.08; });
+      if (b.flee === 0) { b.flee = 1e-6; b.root.rotation.y = Math.atan2(b.vel.x, b.vel.z); }
+      return;
+    }
+    b.flee += dt;
+    b.root.position.addScaledVector(b.vel, dt); b.vel.y += dt * 1.5;
+    b.body.rotation.x = -0.35; b.head.rotation.x = 0; b.legs.forEach(l => { l.visible = false; });
+    b.wings.forEach(w => { w.rotation.z = w.userData.sd * (0.4 + Math.sin(b.flee * 32) * 0.9); });
+    if (b.flee > C.BIRD_FLEE) { b.gone = true; scene.remove(b.root); }
+  });
+  if (!left) wakeBirds = [];
+}
+
 // lying facedown, then pushing up onto your feet
 function wakeLean() {
   if (intro.step !== 'wake') return null;
@@ -4590,7 +4699,7 @@ function wakeLean() {
 function introStart(d) {
   const st = L.introFrom(d);
   intro.step = st.step; intro.guide = st.guide; intro.phone = st.phone;
-  if (intro.step === 'wake') { startWake(); return true; }
+  if (intro.step === 'wake') { startWake(!(d && d.kit)); return true; }
   // part way through: the guide waits beside the start for the job, or comes straight over with the phone
   const s = home().g.marks['@'][0], p = L.center(home().g, s.c, s.r);
   if (intro.step === 'job') { const h = findGuideHome(); placeGuide(h.x, h.z, Math.atan2(p.x - h.x, p.z - h.z)); showJob(true); }
@@ -4653,7 +4762,7 @@ function frame(now) {
   renderer.render(scene, camera);
   onFrame(now);
 }
-window.__ui = { npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get wakeBirds() { return wakeBirds; }, camera, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,
