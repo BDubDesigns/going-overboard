@@ -1,6 +1,8 @@
 import type { Rules } from '../../core/rules';
 import type { GameData } from '../../data';
 import type { SaveData } from '../../core/save';
+import type { createCoach } from '../coach';
+import type { createItemCard } from '../itemCard';
 
 /** Where the game keeps its one save. src/main.ts checks a save on the way in. */
 export interface SaveStore {
@@ -18,6 +20,9 @@ export interface GameDeps {
   log: (name: string, values: Record<string, unknown>) => void;
   /** Runs after each drawn frame, with the frame's clock (ms). */
   onFrame: (now: number) => void;
+  /** The tutorial pointer and the New item card (src/view), passed in so the toy's view can use them. */
+  createCoach: typeof createCoach;
+  createItemCard: typeof createItemCard;
 }
 
 /** Starts the toy's view (Three.js scene, HUD and loop). It reads the page's markup by id. */

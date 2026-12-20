@@ -115,7 +115,7 @@ export interface Quests {
 }
 
 export interface Intro {
-  step: 'wake' | 'job' | 'reward' | 'done';
+  step: 'wake' | 'gear' | 'job' | 'reward' | 'done';
   guide: string;
   phone: boolean;
 }

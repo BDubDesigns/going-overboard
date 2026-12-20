@@ -36,6 +36,12 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
       'John Owliver. Fellow castaway. We were both on the RMS Gigantic, the cruise that found the one iceberg in a warm ocean.',
       'Nobody got hurt. Pool noodles everywhere. But the ship is now two ships, and that is not what the brochure said.',
       'You washed up with nothing. Here: this was behind glass that said "Break in case of emergency." I think this counts.',
+      "See the row of boxes along the bottom? That's your quick bar. Everything you carry lives down there.",
+      "But a tool in your bar is just luggage. You have to put it on. Tap Gear, up top. I'll wait. I'm good at waiting.",
+    ],
+    geared: [
+      'There you go. Armed and only slightly dangerous.',
+      "Here's the trick: you never pick a tool. Walk up to a tree and the axe button pops up by itself. A rock, the pickaxe. A crab, your paws. Very polite island.",
       'So. We build. Small steps. Chop down a tree for me: walk up to one and {act}.',
     ],
     nudge: [
@@ -51,8 +57,12 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
     ],
     /** The reward line that hands you the phone. */
     gift: 1,
-    /** You wash up with nothing: he hands you the fire axe while saying hello, and the ice pick with the phone. */
-    gives: { hello: { line: 3, item: 'axe' }, reward: { line: 2, item: 'pick' } },
+    /** You wash up with nothing: he hands you the fire axe while saying hello (into your quick bar, and you
+        put it on yourself on the Gear page), and the ice pick with the phone (straight on). */
+    gives: {
+      hello: { line: 3, item: 'axe', to: 'bar' },
+      reward: { line: 2, item: 'pick', to: 'gear' },
+    },
     idle: [
       'Breaking news: still on an island. More at sunrise.',
       "I'm keeping a list of everything that went wrong on that cruise. It's on its fourth log.",

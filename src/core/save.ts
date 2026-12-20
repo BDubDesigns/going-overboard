@@ -18,7 +18,7 @@ export const saveSchema = z
     opts: z.strictObject({ sound: z.boolean() }),
     // Defaults below fill what the toy's loader filled for a missing field (never an old format).
     intro: z.strictObject({
-      step: z.enum(['wake', 'job', 'reward', 'done']).default('wake'),
+      step: z.enum(['wake', 'gear', 'job', 'reward', 'done']).default('wake'),
       guide: z.string().default(''),
       done: z.boolean().default(false),
     }),

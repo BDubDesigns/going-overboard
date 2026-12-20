@@ -3,10 +3,11 @@ import { saves } from '../src/data/saves';
 import { tapPattern } from './gesture';
 
 /**
- * The game on a phone: wake up (taps wait a few seconds), get the fire axe, chop a tree, craft at
- * the workbench, the phone, and a save that survives a reload. Taps go to the real buttons;
- * `window.__ui` (the toy's test hook) only moves you next to a tree or the workbench (walking there
- * by joystick in software 3D is slow on CI) and reads the game's state back.
+ * The game on a phone: wake up (taps wait a few seconds), get the fire axe and put it on with the
+ * tutorial pointer, chop a tree, craft at the workbench, the phone, and a save that survives a
+ * reload. Taps go to the real buttons; `window.__ui` (the toy's test hook) only moves you next to a
+ * tree or the workbench (walking there by joystick in software 3D is slow on CI) and reads the
+ * game's state back.
  */
 
 // These play for a while in game time, which runs slow when software 3D drops frames (CI): the
@@ -75,17 +76,35 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
   await ready(page);
   await expect(page.locator('#hint')).toContainText('Tap to wake up', { timeout: 20_000 });
   await page.touchscreen.tap(200, 450);
-  // the guide says hello: tap through the talk till the job starts
+  // the guide says hello: tap through the talk (and close the New item card for the fire axe he hands
+  // you) till the pointer shows you the Gear button
   await expect(page.locator('#talk')).toBeVisible({ timeout: 20_000 });
-  for (let i = 0; i < 30; i++) {
-    if ((await ui<string>(page, `return u.intro.step;`)) === 'job') break;
-    // the bubble lets taps through: a tap anywhere on the island moves the talk on
-    await page.touchscreen.tap(120, 300);
-    await page.waitForTimeout(300);
-  }
+  const talkThrough = async (until: string) => {
+    for (let i = 0; i < 40; i++) {
+      if (
+        (await ui<string>(page, `return u.intro.step;`)) === until &&
+        !(await ui<boolean>(page, `return !!u.talk;`))
+      )
+        return;
+      if (await page.locator('.icard-ok').isVisible()) await page.locator('.icard-ok').tap();
+      // the bubble lets taps through: a tap anywhere on the island moves the talk on
+      else await page.touchscreen.tap(120, 300);
+      await page.waitForTimeout(300);
+    }
+  };
+  await talkThrough('gear');
+  expect(await ui<string>(page, `return u.intro.step;`)).toBe('gear');
+  expect(await ui<number>(page, `return L.countOf(u.bar, 'axe');`)).toBe(1);
+  await expect(page.locator('.coach-tip')).toHaveText('Tap Gear to put your tools on');
+  await page.locator('#gearb').tap();
+  await expect(page.locator('.coach-tip')).toContainText('drag it up into the Axe slot');
+  // tap the axe in your bar on the Gear page (holding and dragging works too): it goes on
+  await page.locator('#gbar .slot').first().tap();
+  await expect.poll(() => ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
+  await expect(page.locator('.coach')).toBeHidden();
+  // he explains tool buttons, then the job starts
+  await talkThrough('job');
   expect(await ui<string>(page, `return u.intro.step;`)).toBe('job');
-  // you washed up with nothing: Owliver handed you the fire axe while saying hello
-  expect(await ui<string>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
 
   // the nearest standing tree on the home island
   const tree = `u.trees.filter(t => t.isl === 0 && t.s.state === 'up' && !t.young).sort((a, b) =>
