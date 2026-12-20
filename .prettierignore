@@ -1,0 +1,7 @@
+# Ported from the toy as is (Unicorn Island toy 16), kept close to it so the two still diff. Each file
+# leaves this list once it's rewritten as typed code (see the Build Plan on Notion).
+src/view/legacy/game.js
+src/style.css
+index.html
+tests/play/*.test.js
+!tests/play/saves.test.js

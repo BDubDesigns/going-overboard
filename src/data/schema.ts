@@ -1,25 +1,288 @@
 import { z } from 'zod';
 import { logsSchema } from './logs';
+import { tuning } from './tuning';
 
 const positive = z.number().positive();
+const nonNeg = z.number().min(0);
+const count = z.number().int().min(0);
+const chance = z.number().min(0).max(1);
 /** A colour as a 0xRRGGBB number. */
 const colour = z.number().int().min(0).max(0xffffff);
+const id = z.string().min(1);
+/** item id -> how many */
+const costs = z.record(id, z.number().int().positive());
+const lines = z.array(z.string().min(1));
+const pair = z.tuple([z.number(), z.number()]);
 
-/** The demo's one piece of gameplay: a cube that spins. */
-export const cubeSchema = z.object({
-  /** Edge length in world units. The view sizes the mesh from this, never the other way round. */
-  size: positive,
-  /** Spin speed in radians per second. */
-  spinRadPerS: z.number(),
-  colour,
+/** Every rules number (src/data/tuning.ts). Most are plain non-negative numbers; a few are checked closer.
+ * The keys come from tuning.ts itself, so each constant keeps its own name and type; strict() still
+ * rejects a key that's misspelled where it's overridden here. */
+type TuningKey = Exclude<keyof typeof tuning, 'ROCK_SEED' | 'MORNING_SEED'>;
+const tuningNumbers = Object.fromEntries(Object.keys(tuning).map((key) => [key, nonNeg])) as Record<
+  TuningKey,
+  typeof nonNeg
+>;
+export const tuningSchema = z
+  .object({
+    ...tuningNumbers,
+    TILE: positive,
+    DAY: positive,
+    SUN: positive,
+    FADE: positive,
+    BAR: z.number().int().positive(),
+    CHEST_SLOTS: z.number().int().positive(),
+    HEARTS: z.number().int().positive(),
+    NAME_MAX: z.number().int().positive(),
+    SHELL_INTACT: chance,
+    CLAW_CHANCE: chance,
+    FIND_INTACT: chance,
+    SAPLING_CHANCE: chance,
+    RARE_CHANCE: chance,
+    FLINT_CHANCE: chance,
+    FANG_CHANCE: chance,
+    PINCH_BIG_CHANCE: chance,
+    KO_SHARE: chance,
+    DEAD: z.number().min(0).lt(1),
+    ROCK_SEED: pair,
+    MORNING_SEED: pair,
+  })
+  .strict();
+
+const ground = z.enum(['sand', 'grass', 'stone', 'dock']);
+export const worldSchema = z.object({
+  maps: z.object({
+    home: z.array(z.string().min(1)).min(1),
+    pebble: z.array(z.string().min(1)).min(1),
+  }),
+  ground: z.record(z.string().length(1), ground),
+  heights: z.record(ground, positive),
+  unicornNames: z.array(z.string().min(1)).min(1),
 });
 
-/** How the scene is drawn. Looks only: none of it changes the rules. */
-export const sceneSchema = z.object({
-  background: colour,
-  cameraFovDeg: z.number().min(10).max(120),
-  /** Camera distance from the cube's centre. Must leave the whole cube in front of the camera. */
-  cameraDistance: positive,
+const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor']);
+export const itemsSchema = z.object({
+  gear: z.array(
+    z.object({
+      id: gearSlot,
+      name: id,
+      job: id,
+      on: z.enum(['tree', 'rock', 'crab']).nullable(),
+      only: id,
+    }),
+  ),
+  catalog: z.record(
+    id,
+    z.object({
+      name: id,
+      kind: z.enum(['tool', 'place', 'wear', 'gift']),
+      cat: id,
+      cost: costs,
+      fix: costs.optional(),
+      block: z.union([z.literal(1), z.literal(2)]).optional(),
+      desc: z.string(),
+    }),
+  ),
+  recipes: z.array(id),
+  cats: z.array(z.object({ id, name: id })).min(1),
+  tiers: z.record(z.enum(['bulk', 'rare', 'drop', 'food', 'one']), z.number().int().positive()),
+  unknownCap: z.number().int().positive(),
+  items: z.record(
+    id,
+    z.object({
+      name: id,
+      tier: z.enum(['bulk', 'rare', 'drop', 'food', 'one']).optional(),
+      cap: z.number().int().positive().optional(),
+      gear: gearSlot.optional(),
+      hits: z.number().int().positive().optional(),
+      dmg: positive.optional(),
+      block: positive.optional(),
+      dur: z.number().int().positive().optional(),
+      fit: z.record(id, id).optional(),
+      eat: z
+        .object({ heal: positive.optional(), buff: id.optional(), secs: positive.optional() })
+        .optional(),
+    }),
+  ),
+  sockets: z.record(id, z.array(id)),
+  cook: z.record(id, z.object({ from: costs, secs: positive, desc: z.string() })),
+  cooks: z.array(id),
+});
+
+const creatureSchema = z.object({
+  kind: id,
+  /** Borrow another kind's look (`model`) or brain. */
+  model: id.optional(),
+  name: id,
+  what: id,
+  ev: id,
+  brain: z.enum(['scuttle', 'charger']),
+  desc: z.string(),
+  where: z.string(),
+  island: count,
+  zone: z.object({
+    rule: z.enum(['beach', 'land']),
+    near: count.optional(),
+    calm: count,
+    onFoot: z.boolean().optional(),
+  }),
+  count: z.object({
+    day: z.union([count, z.tuple([count, count])]),
+    night: count,
+    seed: count.optional(),
+    salt: count.optional(),
+  }),
+  mood: z.discriminatedUnion('type', [
+    z.object({ type: z.literal('warn'), warn: count, angry: count }),
+    z.object({ type: z.literal('charge'), see: count, lose: count }),
+  ]),
+  hp: z.number().int().positive(),
+  back: positive,
+  hurts: z.object({
+    hearts: positive,
+    big: z.object({ hearts: positive, chance, pop: z.string() }).optional(),
+    kb: nonNeg,
+    sfx: z.array(id),
+    buzz: z.array(count),
+    shake: nonNeg,
+    ouch: z.boolean().optional(),
+    always: id.optional(),
+    line: id.optional(),
+  }),
+  bonk: z.object({
+    stun: nonNeg,
+    cool: nonNeg,
+    kb: nonNeg,
+    puffs: count,
+    spread: nonNeg,
+    sfx: id.optional(),
+  }),
+  move: z.record(z.string(), nonNeg),
+  spawn: z.object({
+    spread: z.boolean(),
+    away: nonNeg,
+    apart: nonNeg,
+    awayAlways: z.boolean(),
+    jitter: nonNeg,
+    pop: z.enum(['grow', 'puff']),
+  }),
+  drops: z.array(
+    z.object({
+      id,
+      chance: chance.optional(),
+      or: id.optional(),
+      n: z.number().int().positive().optional(),
+    }),
+  ),
+  downTip: z.object({ id, text: z.string().min(1), secs: positive }),
+  says: z.record(id, lines).nullable(),
+  look: z.object({ aim: pair, pips: nonNeg, fade: pair, shadow: pair }),
+  view: z.object({ dist: positive, y: z.number(), size: positive }),
+  tame: z.boolean(),
+  bait: z.array(id),
+  variants: z.array(z.unknown()),
+  night: z.unknown().nullable(),
+  attacks: z.array(z.object({ id, range: id, hearts: positive, tell: z.string() })),
+});
+export type Creature = z.output<typeof creatureSchema>;
+
+export const creaturesSchema = z.object({
+  creatures: z.record(id, creatureSchema),
+  creatureIds: z.array(id),
+  bestiary: z.object({
+    odds: z.object({ always: chance, often: chance }),
+    unknown: z.object({ name: z.string(), what: z.string(), desc: z.string() }),
+    fallbackLine: z.string().min(1),
+  }),
+});
+
+const castawaySchema = z.object({
+  name: id,
+  short: id.optional(),
+  look: id,
+  first: z.boolean().optional(),
+  body: z.object({
+    kind: id,
+    r: positive,
+    walk: id,
+    speed: positive,
+    fly: z.boolean(),
+    flyAt: positive.optional(),
+    talkY: positive,
+    voice: id,
+  }),
+  gate: z
+    .object({
+      phone: z.boolean().optional(),
+      counts: z.record(id, count).optional(),
+      after: z.array(id).optional(),
+    })
+    .optional(),
+  hello: lines,
+  ask: lines.optional(),
+  nudge: lines,
+  thanks: lines.optional(),
+  movedIn: lines.optional(),
+  reward: lines.optional(),
+  gift: count.optional(),
+  idle: lines,
+  cross: z.record(id, z.record(id, lines)).optional(),
+  quests: z
+    .record(
+      id,
+      z.object({
+        give: id,
+        recipe: id.optional(),
+        then: z.literal('hut'),
+        pill: z.string(),
+        icon: id,
+      }),
+    )
+    .optional(),
+  friend: z
+    .object({
+      tiers: z
+        .array(z.object({ id, quest: id.nullable().optional(), treat: id.nullable().optional() }))
+        .min(1),
+    })
+    .optional(),
+});
+export type Castaway = z.output<typeof castawaySchema>;
+
+export const castawaysSchema = z.object({
+  gaits: z.record(id, z.object({ bob: nonNeg, rate: nonNeg, tilt: nonNeg })),
+  castaways: z.record(id, castawaySchema),
+  speech: z.object({ actTouch: z.string(), actKeys: z.string(), dirDefault: z.string() }),
+});
+
+export const questsSchema = z.object({
+  phone: z.object({ tasks: z.number().int().positive(), double: count }),
+  tasks: z.array(
+    z.object({
+      k: id,
+      lo: positive,
+      hi: positive,
+      step: positive.optional(),
+      per: positive,
+      uni: z.boolean().optional(),
+      say: z.object({ one: z.string().min(1), many: z.string().min(1) }),
+    }),
+  ),
+  unicornDefault: z.string().min(1),
+  goals: z.array(
+    z.object({ id, name: id, ev: id, at: z.array(z.number().int().positive()).min(1), unit: id }),
+  ),
+  goalPay: z.array(z.number().int().positive()),
+  events: z.array(id),
+});
+
+export const lookSchema = z.object({
+  palette: z.record(id, colour),
+  rainbow: z.array(colour).min(1),
+});
+
+export const savesSchema = z.object({ key: id, everyS: positive });
+
+export const viewSchema = z.object({
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
 });
@@ -30,8 +293,15 @@ export const timingSchema = z.object({
 });
 
 export const gameDataShape = z.object({
-  cube: cubeSchema,
-  scene: sceneSchema,
+  tuning: tuningSchema,
+  world: worldSchema,
+  items: itemsSchema,
+  creatures: creaturesSchema,
+  castaways: castawaysSchema,
+  quests: questsSchema,
+  look: lookSchema,
+  saves: savesSchema,
+  view: viewSchema,
   timing: timingSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
@@ -41,5 +311,6 @@ export const gameDataShape = z.object({
 export type GameDataInput = z.input<typeof gameDataShape>;
 /** The validated data the game reads. */
 export type GameData = z.output<typeof gameDataShape>;
-export type Cube = GameData['cube'];
-export type Scene = GameData['scene'];
+export type Tuning = GameData['tuning'];
+export type ItemDef = GameData['items']['items'][string];
+export type CatalogEntry = GameData['items']['catalog'][string];

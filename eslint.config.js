@@ -23,6 +23,10 @@ export default tseslint.config(
       '**/*.tmp.mjs',
       'e2e-timings',
       'e2e-times',
+      // The toy's view, ported as is: not linted (see its header). It shrinks as pieces move to typed modules.
+      'src/view/legacy/**/*.js',
+      // The toy's play-throughs, ported as is with it.
+      'tests/play/**/*.js',
     ],
   },
   js.configs.recommended,

@@ -27,10 +27,11 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    // three.js alone is about 550 kB minified: that's expected, not a regression.
-    chunkSizeWarningLimit: 800,
+    // three.js is about 550 kB minified and the ported view about 400 kB (272 kB gzipped together,
+    // Dec 2026): expected, not a regression. Past 1 MB, look at what grew.
+    chunkSizeWarningLimit: 1000,
   },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/play/*.test.js'],
   },
 });

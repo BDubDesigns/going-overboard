@@ -1,5 +1,5 @@
 {
-  "name": "game-starter",
+  "name": "going-overboard",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -16,6 +16,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource/fredoka": "5.3.1",
     "three": "0.187.0",
     "zod": "4.6.7"
   },
@@ -28,6 +29,7 @@
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "globals": "17.14.0",
+    "jsdom": "31.3.0",
     "prettier": "3.10.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",

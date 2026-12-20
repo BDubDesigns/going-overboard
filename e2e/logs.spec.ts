@@ -1,20 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { logs } from '../src/data/logs';
+import { tapPattern } from './gesture';
 
 /**
  * The playtest log (qc-kit's logs and debug-menu): the grown-ups' menu opens on a pattern of corner
  * taps (data.logs.gesture; never a button), and Send logs posts the log to /api/logs and shows its
  * code. Tests mock /api/logs: a test never uploads.
  */
-async function tapPattern(page: Page): Promise<void> {
-  const { width, height } = page.viewportSize() ?? { width: 360, height: 640 };
-  for (const corner of logs.gesture.pattern) {
-    const x = corner.endsWith('left') ? 12 : width - 12;
-    const y = corner.startsWith('top') ? 12 : height - 12;
-    await page.touchscreen.tap(x, y);
-    await page.waitForTimeout(120);
-  }
-}
 
 const menu = (page: Page) => page.getByRole('dialog', { name: 'Debug menu' });
 

@@ -14,7 +14,7 @@ test.describe("at the phone's own resolution", () => {
 
     await page.goto('/');
     await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
-    await expect(page.locator('#app canvas')).toBeVisible();
+    await expect(page.locator('#c')).toBeVisible();
     expect(errors).toEqual([]);
   });
 });

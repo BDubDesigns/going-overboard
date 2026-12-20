@@ -1,15 +1,45 @@
 // Single source of truth: every number, item, timing and piece of feel tuning lives in src/data.
 // Code reads these; it never repeats them.
 
-import { cube, scene, timing } from './demo';
+import { castaways, gaits, speech } from './castaways';
+import { bestiary, creatureIds, creatures } from './creatures';
+import {
+  catalog,
+  cats,
+  cook,
+  cooks,
+  gear,
+  items,
+  recipes,
+  sockets,
+  tiers,
+  unknownCap,
+} from './items';
 import { logs } from './logs';
+import { palette, rainbow } from './palette';
+import { events, goalPay, goals, phone, tasks, unicornDefault } from './quests';
+import { saves } from './saves';
 import type { GameData, GameDataInput } from './schema';
+import { tuning } from './tuning';
 import { parseGameData } from './validate';
+import { ground, heights, maps, unicornNames } from './world';
 
 export * from './schema';
 export { GameDataError, parseGameData } from './validate';
 
-export const rawGameData: GameDataInput = { cube, scene, timing, logs };
+export const rawGameData: GameDataInput = {
+  tuning,
+  world: { maps, ground, heights, unicornNames },
+  items: { gear, catalog, recipes, cats, tiers, unknownCap, items, sockets, cook, cooks },
+  creatures: { creatures, creatureIds, bestiary },
+  castaways: { gaits, castaways, speech },
+  quests: { phone, tasks, unicornDefault, goals, goalPay, events },
+  look: { palette, rainbow },
+  saves,
+  view: { maxPixelRatio: 2 },
+  timing: { maxStepS: 0.1 },
+  logs,
+};
 
 /** The validated game data. Throws a GameDataError if anything in src/data is wrong. */
 export function loadGameData(): GameData {

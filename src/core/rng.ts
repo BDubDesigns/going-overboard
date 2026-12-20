@@ -53,3 +53,16 @@ export class Rng {
     return items[this.int(0, items.length - 1)] as T;
   }
 }
+
+/**
+ * The toy's day generator (Park–Miller, 16807): the same game day always gives the same island (today's
+ * rocks, the morning's shells, how many Bogdogs). Kept exactly so every day lays out as it did in toy 16.
+ * New randomness uses `Rng` above.
+ */
+export function dayRng(seed: number): () => number {
+  let s = Math.abs(Math.floor(seed)) % 2147483647 || 1;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+}
