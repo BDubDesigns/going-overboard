@@ -6,32 +6,68 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#1b1f1a" />
+    <meta name="theme-color" content="#cfe9ff" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>Game Starter</title>
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        overflow: hidden;
-        background: #1b1f1a;
-        touch-action: none;
-        user-select: none;
-      }
-      #app {
-        position: fixed;
-        inset: 0;
-      }
-      #app canvas {
-        display: block;
-        width: 100%;
-        height: 100%;
-      }
-    </style>
+    <meta
+      name="description"
+      content="Going Overboard: a cozy island game for phones. Wash up, make friends with the other castaways, chop, craft and decorate your island."
+    />
+    <title>Going Overboard</title>
   </head>
   <body>
-    <div id="app"></div>
+<!-- The game's HUD and menus, as the toy had them. src/view/legacy/game.js finds them by id. -->
+<canvas id="c"></canvas>
+<div id="night"></div>
+<div class="hud">
+  <div class="pill" id="place">Home island</div>
+  <div class="pill" id="dayp"><svg viewBox="0 0 60 30" aria-hidden="true"><path d="M8 26 A22 16 0 0 1 52 26" fill="none" stroke="#4a2850" stroke-width="2" stroke-dasharray="3 4" stroke-linecap="round" opacity=".45"/><path d="M2 27.5H58" stroke="#4a2850" stroke-width="2.5" stroke-linecap="round"/><g id="stars" opacity="0"><path d="M14 9l1 2 2 1-2 1-1 2-1-2-2-1 2-1z M44 6l.8 1.6 1.6.8-1.6.8-.8 1.6-.8-1.6-1.6-.8 1.6-.8z M31 13l.7 1.3 1.3.7-1.3.7-.7 1.3-.7-1.3-1.3-.7 1.3-.7z" fill="#fff6ee" stroke="#4a2850" stroke-width="1"/></g><g id="orb"><g id="sunorb" transform="scale(.8)"><circle r="5.5" fill="#ffc93d" stroke="#4a2850" stroke-width="2.2"/><path d="M0-10V-8M0 8V10M-10 0H-8M8 0H10M-7-7L-5.6-5.6M5.6 5.6L7 7M-7 7L-5.6 5.6M5.6-5.6L7-7" stroke="#4a2850" stroke-width="2" stroke-linecap="round"/></g><path id="moonorb" d="M2-6.5A6.5 6.5 0 1 0 6 4.5 5 5 0 1 1 2-6.5Z" fill="#fff6ee" stroke="#4a2850" stroke-width="2.2" stroke-linejoin="round" style="display:none"/></g></svg><span id="day">Day 1</span></div>
+</div>
+<div id="joy"><i></i></div>
+<button id="act" class="idle" aria-label="Action"><svg id="ico" viewBox="0 0 54 54" aria-hidden="true"></svg></button>
+<button id="buildb" class="hide" data-ui aria-label="Build"><svg id="bico" viewBox="0 0 54 54" aria-hidden="true"></svg><span id="blab">Build</span></button>
+<div id="bar" data-ui role="toolbar" aria-label="Your bar"></div>
+<div id="hearts" role="img" aria-label="Hearts"></div>
+<button id="menub" data-ui aria-label="Menu"><svg viewBox="0 0 54 54" aria-hidden="true"><rect x="13" y="11" width="10" height="32" rx="4" fill="#ffd9ea" stroke="#4a2850" stroke-width="4"/><rect x="31" y="11" width="10" height="32" rx="4" fill="#ffd9ea" stroke="#4a2850" stroke-width="4"/></svg><span>Menu</span><i id="mdot" class="hide">0</i></button>
+<button id="phoneb" data-ui aria-label="Phone"><svg viewBox="0 0 54 54" aria-hidden="true"><rect x="14" y="5" width="26" height="44" rx="8" fill="#e9ddff" stroke="#4a2850" stroke-width="4"/><rect x="18.5" y="12" width="17" height="24" rx="4" fill="#cfe9ff" stroke="#4a2850" stroke-width="2.5"/><path d="M27 29 C22 25 22 20 25 19.5 C26.2 19.3 27 20.3 27 21 C27 20.3 27.8 19.3 29 19.5 C32 20 32 25 27 29 Z" fill="#ff4f9a" stroke="#4a2850" stroke-width="1.5" stroke-linejoin="round"/><circle cx="27" cy="42" r="2.6" fill="#4a2850"/></svg><span>Phone</span><i id="pdot" class="hide">0</i></button>
+<div id="hsp" aria-label="Horseshoes"><svg viewBox="0 0 54 54" aria-hidden="true"><path d="M14 10 V26 A13 13 0 0 0 40 26 V10" fill="none" stroke="#4a2850" stroke-width="14" stroke-linecap="round"/><path d="M14 10 V26 A13 13 0 0 0 40 26 V10" fill="none" stroke="#ffc93d" stroke-width="7.5" stroke-linecap="round"/><circle cx="14" cy="17" r="1.7" fill="#4a2850"/><circle cx="15.5" cy="28" r="1.7" fill="#4a2850"/><circle cx="40" cy="17" r="1.7" fill="#4a2850"/><circle cx="38.5" cy="28" r="1.7" fill="#4a2850"/></svg><b id="hsn">0</b></div>
+<div id="phone" class="hide" data-ui role="dialog" aria-label="Phone"><span class="notch"></span><button id="phx" aria-label="Close phone">&times;</button>
+<div class="scr"><div class="ptop"><span id="phday">Day 1</span><span class="hs" aria-label="Horseshoes"><svg viewBox="0 0 54 54" aria-hidden="true"><path d="M14 10 V26 A13 13 0 0 0 40 26 V10" fill="none" stroke="#4a2850" stroke-width="14" stroke-linecap="round"/><path d="M14 10 V26 A13 13 0 0 0 40 26 V10" fill="none" stroke="#ffc93d" stroke-width="7.5" stroke-linecap="round"/><circle cx="14" cy="17" r="1.7" fill="#4a2850"/><circle cx="15.5" cy="28" r="1.7" fill="#4a2850"/><circle cx="40" cy="17" r="1.7" fill="#4a2850"/><circle cx="38.5" cy="28" r="1.7" fill="#4a2850"/></svg><b id="phhs">0</b></span></div>
+<div class="pview" id="pvhome"><div class="phello">Hi there!<small>Tasks and goals pay Horseshoes</small></div><div class="apps">
+<button class="app" id="appt" data-go="tasks"><span class="tile" style="background:var(--mint)"><svg viewBox="0 0 54 54" aria-hidden="true"><rect x="11" y="9" width="32" height="39" rx="6" fill="#fff" stroke="#4a2850" stroke-width="4"/><rect x="19.5" y="4.5" width="15" height="9" rx="3" fill="#ffd9ea" stroke="#4a2850" stroke-width="3.5"/><path d="M17.5 26 L22.5 31 L32 20.5" fill="none" stroke="#ff4f9a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M18 40 H36" stroke="#4a2850" stroke-width="3.5" stroke-linecap="round" opacity=".45"/></svg></span>Tasks<i class="hide">0</i></button>
+<button class="app" id="appg" data-go="goals"><span class="tile" style="background:var(--butter)"><svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="12" r="7" fill="#ffd9ea" stroke="#4a2850" stroke-width="4"/><path d="M23 18.5 H31 L32.5 30 H21.5 Z" fill="#e2b07e" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><rect x="10" y="30" width="34" height="9" rx="3" fill="#ff4f9a" stroke="#4a2850" stroke-width="4"/><path d="M13 46.5 H41" stroke="#4a2850" stroke-width="4" stroke-linecap="round" stroke-dasharray="3 5"/></svg></span>Goals<i class="hide">0</i></button>
+<button class="app soon" data-name="Map"><span class="tile" style="background:var(--sky)"><svg viewBox="0 0 54 54" aria-hidden="true"><path d="M7 13 L19 9 L35 14 L47 10 V41 L35 45 L19 40 L7 44 Z" fill="#d7f4e3" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><path d="M19 9 V40 M35 14 V45" stroke="#4a2850" stroke-width="3"/><circle cx="27" cy="27" r="4" fill="#ff4f9a" stroke="#4a2850" stroke-width="2.5"/></svg></span>Map<small>Coming soon</small></button>
+<button class="app soon" data-name="Tickets"><span class="tile" style="background:var(--pink)"><svg viewBox="0 0 54 54" aria-hidden="true"><path d="M6 16 H48 V23 A4 4 0 0 0 48 31 V38 H6 V31 A4 4 0 0 0 6 23 Z" fill="#fff0b3" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><path d="M36 17 V37" stroke="#4a2850" stroke-width="3" stroke-dasharray="3 3"/><path d="M13 30 L21 25 L29 30 M21 25 V21" fill="none" stroke="#4a2850" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Tickets<small>Coming soon</small></button>
+</div></div>
+<div class="pview hide" id="pvtasks"><div class="ph-head"><button class="back" aria-label="Back"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M14 4 L6 11 L14 18" fill="none" stroke="#4a2850" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h3>Daily tasks</h3></div><div class="bonus" id="pbonus"></div><div class="plist" id="ptasks"></div><div class="pfoot">Finish one and a new one takes its place</div></div>
+<div class="pview hide" id="pvgoals"><div class="ph-head"><button class="back" aria-label="Back"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M14 4 L6 11 L14 18" fill="none" stroke="#4a2850" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><h3>Goals</h3></div><div class="plist" id="pgoalsl"></div><div class="pfoot">Every stamp pays Horseshoes</div></div>
+</div><button id="phomeb" aria-label="Home screen"></button></div>
+<div id="pause" class="sheet hide" data-ui role="dialog" aria-label="Paused"><header><h2 id="ptitle">Paused</h2><button class="x" id="pausex" aria-label="Close">&times;</button></header>
+<div id="pmain"><button class="prow" id="psound" role="switch" aria-checked="true"><span>Sound<small>Chops, clinks and neighs</small></span><span class="tog on" id="ptog"></span></button>
+<button class="prow" id="pdex"><span>Bestiary<small id="pdexs">Creatures you meet go here</small></span><i id="pdexn" class="nb hide">New</i></button>
+<button class="prow" id="ptips"><span>Show tips again<small>The little how-to bubbles come back once each</small></span></button>
+<button class="prow" id="pnew"><span>Start over<small>A brand new island, from the very start</small></span></button>
+<button class="big" id="pgo">Keep playing</button></div>
+<div id="pbest" class="hide"><div id="dexpick" role="group" aria-label="Creatures"></div><div id="dexbox"><canvas id="dexcv" aria-label="The creature, turning slowly"></canvas><span id="dexq" class="hide">?</span></div><div class="dexhead"><b id="dexnm"></b><small id="dexwhat"></small></div><p id="dexds"></p><div id="dexfacts"></div><div id="dexcounts"><span>Met <b id="dexmet">0</b></span><span>Bonked <b id="dexbonk">0</b></span></div><button class="big soft" id="dexback">Back</button></div>
+<div id="pconfirm" class="hide"><p id="pask">Start a brand new island?</p><button class="big" id="pyes">Yes, start fresh</button><button class="big soft" id="pno">No, keep my island</button></div></div>
+<button id="gearb" data-ui aria-label="Gear"><svg id="gico" viewBox="0 0 54 54" aria-hidden="true"></svg><span>Gear</span></button>
+<div id="craft" class="sheet hide" data-ui role="dialog" aria-label="Workbench"><header><h2>Workbench</h2><button class="x" id="craftx" aria-label="Close">&times;</button></header><div class="tabs" id="tabs" role="tablist"></div><div id="cards"></div><div class="foot" id="craftfoot"></div></div>
+<div id="cook" class="sheet hide" data-ui role="dialog" aria-label="Campfire"><header><h2>Campfire</h2><button class="x" id="cookx" aria-label="Close">&times;</button></header><div id="firestat"><div class="fs"><span id="firetx"></span><u><i id="fuelp"></i></u></div><div class="fb"><button id="lightb">Light it<small>1 flint</small></button><button id="logsb">Add logs<small>3 wood</small></button></div></div><div id="onfire"></div><div id="cookcards"></div><div class="foot" id="cookfoot"></div></div>
+<div id="buff" class="hide" role="status"><svg viewBox="0 0 54 54" aria-hidden="true"></svg><b id="bufft"></b></div>
+<div id="chest" class="sheet hide" data-ui role="dialog" aria-label="Shell chest"><header><h2>Shell chest</h2><button class="x" id="chestx" aria-label="Close">&times;</button></header><div class="lab">In the chest</div><div class="grid" id="cslots"></div><div class="lab">Your bar &middot; tap a stack to move it</div><div class="grid mine" id="bslots"></div><button id="qs">Quick stack<small>Puts away anything this chest already holds</small></button><div class="foot" id="chestfoot"></div></div>
+<div id="gear" class="sheet hide" data-ui role="dialog" aria-label="Gear"><header><h2>Gear</h2><button class="x" id="gearx" aria-label="Close">&times;</button></header><div class="gearrow" id="gslots"></div><div class="lab">Your bar &middot; tap a tool to put it on</div><div class="grid mine" id="gbar"></div><div class="foot" id="gearfoot"></div></div>
+<button id="callb" class="hide" data-ui aria-label="Call your unicorn"><svg id="cico" viewBox="0 0 54 54" aria-hidden="true"></svg><span>Call</span></button>
+<div id="namer" class="sheet hide" data-ui role="dialog" aria-label="Name your unicorn"><header><h2><svg id="nmico" viewBox="0 0 54 54" aria-hidden="true"></svg>A unicorn came to say hi!</h2></header><div class="lab">What will you call your unicorn? Pick one or type your own</div><input id="nmin" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type a name" aria-label="Your unicorn's name"><div class="chips" id="nmchips"></div><button id="nmok">That's it!</button></div>
+<div id="hint" data-ui></div>
+<div id="pips" aria-hidden="true"></div>
+<div id="say" aria-live="polite"></div>
+<div id="bogsay" aria-live="polite"></div>
+<div id="talk" class="hide" aria-live="polite"><b id="talkn"></b><span id="talkt"></span><i id="talkgo" aria-hidden="true"></i></div>
+<div id="job" class="hide" role="status"><svg viewBox="0 0 54 54" aria-hidden="true" id="jobi"></svg><span>Chop down a tree</span><b id="jobn">0/1</b></div>
+<div id="hurt"></div>
+<div id="drag"></div>
+<div id="fade"></div>
+<div id="voy"></div>
+<div id="err"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

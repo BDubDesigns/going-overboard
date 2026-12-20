@@ -7,18 +7,34 @@ describe('game data', () => {
   });
 
   it('fails loudly on a bad field', () => {
-    const bad = { ...rawGameData, cube: { ...rawGameData.cube, size: -1 } };
+    const bad = { ...rawGameData, tuning: { ...rawGameData.tuning, HITS: -1 } };
     expect(() => parseGameData(bad)).toThrow(GameDataError);
-    expect(() => parseGameData(bad)).toThrow(/cube\.size/);
+    expect(() => parseGameData(bad)).toThrow(/tuning\.HITS/);
   });
 
   it('fails loudly on a missing area', () => {
-    const bad = { cube: rawGameData.cube, scene: rawGameData.scene };
+    const bad: Partial<typeof rawGameData> = { ...rawGameData };
+    delete bad.quests;
     expect(() => parseGameData(bad)).toThrow(GameDataError);
   });
 
-  it('fails loudly when numbers disagree across files', () => {
-    const bad = { ...rawGameData, scene: { ...rawGameData.scene, cameraDistance: 0.5 } };
-    expect(() => parseGameData(bad)).toThrow(/inside the cube/);
+  it('fails loudly when a recipe names an item that does not exist', () => {
+    const items = rawGameData.items;
+    const bad = {
+      ...rawGameData,
+      items: {
+        ...items,
+        catalog: { ...items.catalog, fence: { ...items.catalog['fence'], cost: { plank: 2 } } },
+      },
+    };
+    expect(() => parseGameData(bad)).toThrow(/"plank" isn't in items/);
+  });
+
+  it('fails loudly when timings disagree across files', () => {
+    const bad = {
+      ...rawGameData,
+      tuning: { ...rawGameData.tuning, SUN: rawGameData.tuning.DAY + 1 },
+    };
+    expect(() => parseGameData(bad)).toThrow(GameDataError);
   });
 });

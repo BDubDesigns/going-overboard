@@ -3,19 +3,17 @@
 Guide for any coding agent (or person) working on this repo. Keep it short: how we work and the
 rules the code follows. Design, decisions, history and progress live in **Notion**, not here.
 
-<!-- TODO (new game): replace every <placeholder> link below with the game's Notion pages. -->
-
 ## Start here
 
 - **Notion is the source of truth for design and status.** Read these before changing behaviour:
-  - [Progress & Current State](notion-url): what's built, what's next, open questions. Its
+  - [Progress & current state](https://app.notion.com/p/43c2a9ef9db281b0af65d8da63092905): what's built, what's next, open questions. Its
     "Start here" section at the top is the current state and the build queue; keep it current
     whenever status changes
-  - [<Game name> (working title)](notion-url): the design pages (core loop, mechanics, Idea
-    Inbox, Open Questions)
-  - [Build Plan](notion-url): milestones and their "done when" checks, plus a page per milestone
+  - [Going Overboard](https://app.notion.com/p/43a2a9ef9db281ffb6f9c5d83e0fe81c): the hub and design
+    pages (Core Loop & Pillars, Tech & Platform, mechanics, Idea Inbox, Open Questions)
+  - [Build Plan](https://app.notion.com/p/43c2a9ef9db2818babded711028243d1): milestones and their "done when" checks, plus a page per milestone
     with every change and its reason
-  - [Owner's checklist](notion-url): everything waiting on the owner (playtests, PRs to try,
+  - [Owner's checklist](https://app.notion.com/p/43c2a9ef9db2812f9fcaeb6ef5f69995): everything waiting on the owner (playtests, PRs to try,
     design calls). They tick items and note answers under them; read it at the start of a
     session, add new asks there, and move answered ones to its archive
   - **QC Failed → Testing playbook** (Notion): testing and CI lessons for every QC Failed game;
