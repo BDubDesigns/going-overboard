@@ -141,6 +141,11 @@ npm run test:e2e       # playwright on a phone viewport (builds and serves dist/
 `.npmrc` sets `allow-git=root`: npm 12 refuses git dependencies otherwise, and `@qcfailed/kit`
 installs from its GitHub tag.
 
+**Prettier runs once, at commit.** `npm ci` installs a pre-commit hook (Husky, `.husky/pre-commit`)
+that formats the staged files with lint-staged, and `.vscode/settings.json` turns off format on
+save, so an editor never reformats a file while an agent is editing it. Never skip the hook with
+`--no-verify`; if it fails, fix the cause. CI's `format:check` is the backstop.
+
 CI runs all of these on every pull request and on main. The e2e tests run in software-rendered 3D
 on CI (no GPU), one browser per machine, split across machines by measured time with qc-kit's
 `e2e-shards`, on as many machines as the tests need (it plans the count from their times: about 4
