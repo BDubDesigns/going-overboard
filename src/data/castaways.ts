@@ -32,10 +32,10 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
       voice: 'hoot',
     },
     hello: [
-      "Oh good, you're awake. I was about to start talking to the crabs. That little bird had plans for your hair.",
-      'John Owliver. Fellow castaway. We were both on the RMS Gigantic, the cruise that found the one iceberg in a warm ocean.',
+      "Oh good, you're awake. That bird was about to nest in your hair.",
+      'John Owliver. Fellow castaway, formerly of the RMS Gigantic. Now the RMS Gigantics. Plural.',
       'Nobody got hurt. Pool noodles everywhere. But the ship is now two ships, and that is not what the brochure said.',
-      'You washed up with nothing. Here: this was behind glass that said "Break in case of emergency." I think this counts.',
+      `You washed up with nothing. Here: this was behind glass marked "Break in case of emergency." I think this counts. I'd do it myself, but, well. Wings.`,
       "See the row of boxes along the bottom? That's your quick bar. Everything you carry lives down there.",
       "But a tool in your bar is just luggage. You have to put it on. Tap Gear, up top. I'll wait. I'm good at waiting.",
     ],
