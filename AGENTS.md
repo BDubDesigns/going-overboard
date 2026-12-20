@@ -59,6 +59,11 @@ rules the code follows. Design, decisions, history and progress live in **Notion
   it outlives this repo, in the same session: testing and CI lessons in Notion's Testing playbook
   (QC Failed), design and game-feel lessons in its Design & feel playbook, reusable code in qc-kit,
   workflow rules in game-starter's AGENTS.md. No project is a waste if its lessons are kept.
+- **Same error three times? Stop and say so.** When one kind of error keeps coming back in a
+  session (a file changed since you read it, a command that keeps failing, a test that keeps timing
+  out), stop clearing it one at a time: tell the owner the pattern and its likely cause before
+  carrying on. _Why (Dec 20): an editor's format on save kept rewriting files under agents for
+  weeks, and every session just re-read and retried without saying anything._
 - **Be honest, don't fold.** If an idea isn't the best fix, say so, explain why and recommend the
   better option; then do what the owner decides. Briefly explain the game dev reasoning behind a
   call when it helps.
