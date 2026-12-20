@@ -41,9 +41,13 @@ assert(!ui.doll.handle.visible&&!ui.doll.axeHead.visible,'empty hands');
 const birds=ui.wakeBirds;assert.strictEqual(birds.length,L.C.WAKE_BIRDS,'little birds on the beach');
 assert(birds.every(b=>b.placed&&!b.gone&&b.root.visible&&b.flee===null),'standing about');
 { const hp=new g.w.THREE.Vector3();ui.doll.head.getWorldPosition(hp);const pk=birds[0];
-  assert(pk.pecker&&Math.hypot(pk.root.position.x-hp.x,pk.root.position.z-hp.z)<0.6,'one stands right at your head');
+  assert(pk.pecker&&Math.hypot(pk.root.position.x-hp.x,pk.root.position.z-hp.z)<0.1&&pk.root.position.y>hp.y+0.2,'one is perched on top of your head');
+  assert(Math.abs(Math.sin(pk.root.rotation.y))>0.9,'side-on to the camera, so its pecks show in profile');
+  assert(pk.root.scale.x===L.C.BIRD_SIZE,'drawn big enough to see');
+  const cd=ui.camera.position.distanceTo(A.pos);assert(cd<7,'the camera is in close on you ('+cd.toFixed(1)+')');
+  { const v=hp.clone().project(ui.camera);assert(Math.abs(v.x)<0.5&&Math.abs(v.y)<0.5,'your head near the middle of the screen'); }
   let lo=9,hi=-9;for(let i=0;i<40;i++){frame();lo=Math.min(lo,pk.body.rotation.x);hi=Math.max(hi,pk.body.rotation.x);}
-  assert(hi-lo>0.5,'and pecks at it ('+lo.toFixed(2)+' to '+hi.toFixed(2)+')');
+  assert(hi-lo>L.C.PECK_TILT*0.8,'and pecks at it, big ('+lo.toFixed(2)+' to '+hi.toFixed(2)+')');
   assert(birds.slice(1).every(b=>Math.hypot(b.root.position.x-A.pos.x,b.root.position.z-A.pos.z)<3),'the rest a few steps off'); }
 ui.openPhone();assert(!ui.phoneOpen,'the phone can\'t open before you have one');
 g.key('t',true);g.key('t',false);assert(!ui.phoneOpen);
@@ -59,6 +63,7 @@ frame(Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-105);assert(/wake up/.test(doc.getEle
 const y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
 frame(30);assert(birds.every((b,i)=>b.flee>0&&b.root.position.y>y0[i]+0.4),'the birds take off');
 frame(30);assert(Math.abs(ui.doll.body.rotation.x)<0.05,'up on your feet');
+assert(ui.camera.position.distanceTo(A.pos)>8,'the camera eases back out as you get up');
 frame(Math.ceil(L.C.BIRD_FLEE/0.016));assert(ui.wakeBirds.length===0&&birds.every(b=>!b.root.parent),'and they are gone');
 frame(Math.max(0,80-Math.ceil(L.C.BIRD_FLEE/0.016)));assert.strictEqual(ui.intro.step,'meet');assert(ui.gd.on&&ui.gd.fly,'your guide flies in');
 for(let i=0;i<300&&!ui.talk;i++)frame();

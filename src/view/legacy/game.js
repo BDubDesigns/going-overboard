@@ -1685,7 +1685,7 @@ function start(d) {
   showDay();
   $('jobi').innerHTML = ICONS.axe;
   if (!introStart(d)) showHint(touchy ? 'Drag on the left side to walk' : 'WASD or arrows to walk');
-  else camPos.copy(actor.pos).add(CAM_WALK), camLook.copy(actor.pos);
+  else wakeK = 1, camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD).add(actor.pos), camPos.copy(camFocus).add(CAM_WAKE), camLook.copy(camFocus).add(new THREE.Vector3(0, 0.25, 0));
   castStart(d);
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp,
@@ -3864,7 +3864,7 @@ function updateButton() {
 }
 
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
-let rideK = 0; const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
+let rideK = 0, wakeK = 0; const CAM_WAKE = new THREE.Vector3(0, C.WAKE_CAM_UP, C.WAKE_CAM_BACK), camFocus = new THREE.Vector3(); const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
 const CAM_WALK = new THREE.Vector3(0, 11.5, 11.5), CAM_DOCK = new THREE.Vector3(0, 13, 14), CAM_SEA = new THREE.Vector3(6, 12, 15);
 function stepCamera(dt) {
   if (voyage && voyage.cam) {
@@ -3873,9 +3873,12 @@ function stepCamera(dt) {
     camPos.copy(boat.g.position).add(CAM_SEA); camLook.copy(boat.g.position);
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
-    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK);
-    camPos.lerp(actor.pos.clone().add(camOff), Math.min(1, dt * 5));
-    camLook.lerp(actor.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), Math.min(1, dt * 6));
+    // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
+    wakeK += ((intro.step === 'wake' && upT < 0 ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
+    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK);
+    camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK).add(actor.pos);
+    camPos.lerp(camFocus.clone().add(camOff), Math.min(1, dt * 5));
+    camLook.lerp(camFocus.clone().add(new THREE.Vector3(0, 0.6 - 0.35 * wakeK, 0)), Math.min(1, dt * 6));
   }
   camera.position.copy(camPos);
   const amp = (reduced ? 0.06 : 0.28) * shake * shake;
@@ -4615,7 +4618,7 @@ function makeBird() {
     const f = mesh(new THREE.SphereGeometry(0.08, 8, 6), P.bird, { line: 0.1 }); f.scale.set(0.25, 0.55, 1.1); f.position.set(sd * 0.02, -0.02, -0.01); w.add(f);
     w.userData.sd = sd; return w;
   });
-  scene.add(root);
+  root.scale.setScalar(C.BIRD_SIZE); scene.add(root);
   return { root, body, head, legs, wings, pecker: false, t: 0, flee: null, vel: new THREE.Vector3(), placed: false, gone: false };
 }
 function makeWakeBirds() {
@@ -4623,16 +4626,21 @@ function makeWakeBirds() {
   for (let i = 0; i < C.WAKE_BIRDS; i++) { const b = makeBird(); b.pecker = i === 0; b.t = i * 0.37; b.root.visible = false; wakeBirds.push(b); }
 }
 function clearWakeBirds() { wakeBirds.forEach(b => scene.remove(b.root)); wakeBirds = []; }
-// where they stand once you're lying there: the first right by your head, the others a few steps off ([ahead, aside])
-const BIRD_SPOTS = [[0.2, 1.4], [1.6, -1.1], [-1.2, -0.9], [2.1, 1.0], [-0.6, 1.8], [2.4, -0.3]];
+// where they stand once you're lying there: the first perched on the back of your head, the others close by, on
+// the camera's side so the close-up camera sees them ([ahead, aside]: minus aside is toward the screen)
+const BIRD_SPOTS = [[0.3, -1.0], [1.3, -0.6], [-0.8, -0.9], [1.5, 0.5], [-1.1, 0.4], [0.6, 1.0]];
+// the perch: on top of your head, side-on to the camera so each peck shows in profile
+function perchBird(b) {
+  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
+  b.root.position.set(hp.x, hp.y + 0.27, hp.z); b.root.rotation.y = actor.yaw;
+}
 function placeWakeBirds() {
   const g = home().g, fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw), sx = fz, sz = -fx;
-  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
   let k = 0;
   wakeBirds.forEach(b => {
     let x, z;
-    if (b.pecker) { x = hp.x + fx * 0.32 + sx * 0.12; z = hp.z + fz * 0.32 + sz * 0.12; }
-    else {
+    if (b.pecker) { perchBird(b); b.root.visible = actor.isl === 0; b.placed = true; return; }
+    {
       for (; k < BIRD_SPOTS.length && x === undefined; k++) {
         const [f, sd] = BIRD_SPOTS[k], cx = actor.pos.x + fx * f + sx * sd, cz = actor.pos.z + fz * f + sz * sd;
         if (L.canStand(g, cx, cz, 0.1)) { x = cx; z = cz; }
@@ -4640,7 +4648,7 @@ function placeWakeBirds() {
       if (x === undefined) { b.placed = true; b.gone = true; scene.remove(b.root); return; }
     }
     const y = L.heightAt(g, x, z); b.root.position.set(x, y === null ? L.HEIGHT.sand : y, z);
-    b.root.rotation.y = b.pecker ? Math.atan2(hp.x - x, hp.z - z) : Math.atan2(actor.pos.x - x, actor.pos.z - z) + 0.9;
+    b.root.rotation.y = Math.atan2(actor.pos.x - x, actor.pos.z - z) + 0.9;
     b.root.visible = actor.isl === 0; b.placed = true;
   });
 }
@@ -4664,8 +4672,10 @@ function stepWakeBirds(dt) {
     if (b.flee === null || b.flee < 0) {
       if (b.flee !== null) b.flee = Math.min(0, b.flee + dt); // waiting its turn to go
       // on the ground: a quick peck now and then (at your head, or at the sand)
-      const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), ph = (b.t % every) / every, pk = ph < 0.22 ? Math.sin(ph / 0.22 * Math.PI) : 0;
-      b.body.rotation.x = pk * (b.pecker ? 0.75 : 0.9); b.head.rotation.x = pk * 0.3;
+      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe
+      const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), ph = (b.t % every) / every, pk = ph < 0.3 ? Math.sin(ph / 0.3 * Math.PI) : 0;
+      b.body.rotation.x = pk * C.PECK_TILT; b.head.rotation.x = pk * 0.5;
+      b.body.position.y = (b.pecker ? 0.04 : 0.02) * Math.sin(Math.min(1, ph / 0.12) * Math.PI); // a little hop into each peck
       b.wings.forEach(w => { w.rotation.z = w.userData.sd * 0.08; });
       if (b.flee === 0) { b.flee = 1e-6; b.root.rotation.y = Math.atan2(b.vel.x, b.vel.z); }
       return;
@@ -4752,7 +4762,7 @@ function frame(now) {
   renderer.render(scene, camera);
   onFrame(now);
 }
-window.__ui = { get wakeBirds() { return wakeBirds; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get wakeBirds() { return wakeBirds; }, camera, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,
