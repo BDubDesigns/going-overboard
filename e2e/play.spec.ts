@@ -3,10 +3,10 @@ import { saves } from '../src/data/saves';
 import { tapPattern } from './gesture';
 
 /**
- * The game on a phone: wake up, chop a tree, craft at the workbench, the phone, and a save that
- * survives a reload. Taps go to the real buttons; `window.__ui` (the toy's test hook) only moves
- * you next to a tree or the workbench (walking there by joystick in software 3D is slow on CI)
- * and reads the game's state back.
+ * The game on a phone: wake up (taps wait a few seconds), get the fire axe, chop a tree, craft at
+ * the workbench, the phone, and a save that survives a reload. Taps go to the real buttons;
+ * `window.__ui` (the toy's test hook) only moves you next to a tree or the workbench (walking there
+ * by joystick in software 3D is slow on CI) and reads the game's state back.
  */
 
 // These play for a while in game time, which runs slow when software 3D drops frames (CI): the
@@ -84,6 +84,8 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
     await page.waitForTimeout(300);
   }
   expect(await ui<string>(page, `return u.intro.step;`)).toBe('job');
+  // you washed up with nothing: Owliver handed you the fire axe while saying hello
+  expect(await ui<string>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
 
   // the nearest standing tree on the home island
   const tree = `u.trees.filter(t => t.isl === 0 && t.s.state === 'up' && !t.young).sort((a, b) =>

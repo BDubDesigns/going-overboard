@@ -30,6 +30,22 @@ describe('game data', () => {
     expect(() => parseGameData(bad)).toThrow(/"plank" isn't in items/);
   });
 
+  it('fails loudly when the guide hands over something that is not gear, or on a missing line', () => {
+    const cs = rawGameData.castaways;
+    const owl = cs.castaways['owliver'];
+    if (!owl) throw new Error('no owliver');
+    const withGives = (gives: typeof owl.gives) => ({
+      ...rawGameData,
+      castaways: { ...cs, castaways: { ...cs.castaways, owliver: { ...owl, gives } } },
+    });
+    expect(() => parseGameData(withGives({ hello: { line: 3, item: 'wood' } }))).toThrow(
+      /"wood" isn't gear/,
+    );
+    expect(() => parseGameData(withGives({ reward: { line: 99, item: 'pick' } }))).toThrow(
+      /no line 99 in reward/,
+    );
+  });
+
   it('fails loudly when timings disagree across files', () => {
     const bad = {
       ...rawGameData,

@@ -131,9 +131,10 @@ export const tiers: GameDataInput['items']['tiers'] = {
 export const unknownCap: GameDataInput['items']['unknownCap'] = 10;
 
 export const items: GameDataInput['items']['items'] = {
-  axe: { name: 'Axe', tier: 'one', gear: 'axe', hits: C.HITS },
+  // the starting tools came off the cruise ship: a fire axe from an emergency case and the bar's ice pick
+  axe: { name: 'Fire axe', tier: 'one', gear: 'axe', hits: C.HITS },
   axe2: { name: 'Sturdy axe', tier: 'one', gear: 'axe', hits: 4 },
-  pick: { name: 'Pickaxe', tier: 'one', gear: 'pick' },
+  pick: { name: 'Ice pick', tier: 'one', gear: 'pick' },
   gloves: { name: 'Claw gloves', tier: 'one', gear: 'weapon', dmg: 2 },
   // block: hearts taken off each hit; dur: hits it lasts; fit: which avatar socket gets which piece
   shellArmor: {

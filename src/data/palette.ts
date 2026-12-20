@@ -41,6 +41,10 @@ export const palette: GameDataInput['look']['palette'] = {
   cheeks: 0xf7a1a1,
   eye: 0x4a2850,
   axe: 0xc6ccd8,
+  fireAxe: 0xd8302c, // the fire axe's head, painted red like a real one (its edge is `axe`)
+  bird: 0xb98a5e, // the little beach birds
+  birdBelly: 0xfff4e4,
+  beak: 0x4a2850,
   ink: 0x4a2850,
   sail: 0xfff6fb,
   flower1: 0xffe577,

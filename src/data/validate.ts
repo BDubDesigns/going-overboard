@@ -88,6 +88,17 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
         ['castaways', 'castaways', id],
         'the guide needs reward lines and a gift line within them',
       );
+    for (const part of ['hello', 'reward'] as const) {
+      const g = c.gives?.[part];
+      if (!g) continue;
+      if (g.line >= (c[part]?.length ?? 0))
+        issue(
+          ['castaways', 'castaways', id, 'gives', part, 'line'],
+          `no line ${g.line} in ${part}`,
+        );
+      if (!items[g.item]?.gear)
+        issue(['castaways', 'castaways', id, 'gives', part, 'item'], `"${g.item}" isn't gear`);
+    }
     if (!c.first && (!c.friend || !c.quests || !c.ask || !c.thanks))
       issue(
         ['castaways', 'castaways', id],

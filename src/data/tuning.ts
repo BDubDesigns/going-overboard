@@ -88,6 +88,12 @@ export const tuning = {
   SHELL_DUR: 15, // ...for this many hits, then it's cracked until you fix it
   ARMOR_LOW: 4, // a tip when this many hits are left
   SHELL_FIX: 2, // cracked shells that fix crab shell armor at the workbench
+  // The opening: you lie facedown on the beach while little birds poke about, and a tap only wakes you
+  // once WAKE_LOCK seconds have gone by (Brandon, Dec 20). The birds fly off when you wake.
+  WAKE_LOCK: 3, // seconds a new island ignores taps before one wakes you
+  WAKE_BIRDS: 3, // little birds on the beach by you; the first one pecks at your head
+  BIRD_PECK: 0.55, // seconds between pecks
+  BIRD_FLEE: 1.6, // seconds the birds take to fly off and vanish
   // The seeds the day's picks hash from (the same game day always gives the same island). Changing one
   // reshuffles every island's daily layout, so they live here, not in code.
   ROCK_SEED: [7919, 13] as [number, number],
