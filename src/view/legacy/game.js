@@ -4603,23 +4603,25 @@ function castStart(d) {
 // ---- little birds on the beach while you lie there (Brandon, Dec 20): one pecks at your head, the rest poke
 // about in the sand, and they all fly off when you wake. Looks only: they never touch the rules.
 let wakeBirds = [];
+// the body turns about the hip, where the legs meet it, so a bird bending to peck stays on its legs
+const BIRD_HIP = 0.1;
 function makeBird() {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const b = mesh(new THREE.SphereGeometry(0.11, 10, 8), P.bird, { line: 0.12 }); b.scale.set(0.9, 0.85, 1.25); b.position.y = 0.17; body.add(b);
-  const belly = mesh(new THREE.SphereGeometry(0.09, 8, 6), P.birdBelly, { cast: false }); belly.scale.set(0.85, 0.7, 1.1); belly.position.set(0, 0.14, 0.03); body.add(belly);
-  const head = new THREE.Group(); head.position.set(0, 0.27, 0.1); body.add(head);
+  const root = new THREE.Group(), body = new THREE.Group(); body.position.y = BIRD_HIP; root.add(body);
+  const b = mesh(new THREE.SphereGeometry(0.11, 10, 8), P.bird, { line: 0.12 }); b.scale.set(0.9, 0.85, 1.25); b.position.y = 0.07; body.add(b);
+  const belly = mesh(new THREE.SphereGeometry(0.09, 8, 6), P.birdBelly, { cast: false }); belly.scale.set(0.85, 0.7, 1.1); belly.position.set(0, 0.04, 0.03); body.add(belly);
+  const head = new THREE.Group(); head.position.set(0, 0.17, 0.1); body.add(head);
   head.add(mesh(new THREE.SphereGeometry(0.068, 10, 8), P.bird, { line: 0.12 }));
   const beak = mesh(new THREE.ConeGeometry(0.02, 0.09, 5), P.beak, { flat: true }); beak.rotation.x = Math.PI / 2; beak.position.set(0, -0.005, 0.1); head.add(beak);
   [-1, 1].forEach(sd => { const e = mesh(new THREE.SphereGeometry(0.014, 6, 4), P.eye, { cast: false }); e.position.set(sd * 0.04, 0.02, 0.05); head.add(e); });
-  const tail = mesh(new THREE.BoxGeometry(0.09, 0.02, 0.1), P.bird, { flat: true }); tail.position.set(0, 0.2, -0.15); tail.rotation.x = -0.35; body.add(tail);
+  const tail = mesh(new THREE.BoxGeometry(0.09, 0.02, 0.1), P.bird, { flat: true }); tail.position.set(0, 0.1, -0.15); tail.rotation.x = -0.35; body.add(tail);
   const legs = [-1, 1].map(sd => { const l = mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.1, 4), P.beak, { cast: false }); l.position.set(sd * 0.035, 0.05, 0); root.add(l); return l; });
   const wings = [-1, 1].map(sd => {
-    const w = new THREE.Group(); w.position.set(sd * 0.09, 0.2, 0); body.add(w);
+    const w = new THREE.Group(); w.position.set(sd * 0.09, 0.1, 0); body.add(w);
     const f = mesh(new THREE.SphereGeometry(0.08, 8, 6), P.bird, { line: 0.1 }); f.scale.set(0.25, 0.55, 1.1); f.position.set(sd * 0.02, -0.02, -0.01); w.add(f);
     w.userData.sd = sd; return w;
   });
   root.scale.setScalar(C.BIRD_SIZE); scene.add(root);
-  return { root, body, head, legs, wings, pecker: false, t: 0, flee: null, vel: new THREE.Vector3(), placed: false, gone: false };
+  return { root, body, head, beak, legs, wings, pecker: false, t: 0, flee: null, vel: new THREE.Vector3(), placed: false, gone: false };
 }
 function makeWakeBirds() {
   clearWakeBirds();
@@ -4630,9 +4632,15 @@ function clearWakeBirds() { wakeBirds.forEach(b => scene.remove(b.root)); wakeBi
 // the camera's side so the close-up camera sees them ([ahead, aside]: minus aside is toward the screen)
 const BIRD_SPOTS = [[0.3, -1.0], [1.3, -0.6], [-0.8, -0.9], [1.5, 0.5], [-1.1, 0.4], [0.6, 1.0]];
 // the perch: on top of your head, side-on to the camera so each peck shows in profile
+// The pecker sits on your back, just behind your shoulders, facing your head, so a small lean reaches the back of
+// it (Brandon, Dec 20: from on top of your head it had to bend much too far). It sits: no legs, belly on your back.
+// The numbers fit the doll: your back is this far above the back socket while you lie there.
+const PERCH_BACK = 0.15, PERCH_UP = 0.19, PERCH_SIT = 0.075;
 function perchBird(b) {
-  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
-  b.root.position.set(hp.x, hp.y + 0.27, hp.z); b.root.rotation.y = actor.yaw;
+  const bk = new THREE.Vector3(); doll.sockets.back.getWorldPosition(bk);
+  const fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw);
+  b.root.position.set(bk.x - fx * PERCH_BACK, bk.y + PERCH_UP - PERCH_SIT * C.BIRD_SIZE, bk.z - fz * PERCH_BACK); b.root.rotation.y = actor.yaw;
+  b.legs.forEach(l => { l.visible = false; });
 }
 function placeWakeBirds() {
   const g = home().g, fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw), sx = fz, sz = -fx;
@@ -4673,9 +4681,11 @@ function stepWakeBirds(dt) {
       if (b.flee !== null) b.flee = Math.min(0, b.flee + dt); // waiting its turn to go
       // on the ground: a quick peck now and then (at your head, or at the sand)
       if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe
-      const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), ph = (b.t % every) / every, pk = ph < 0.3 ? Math.sin(ph / 0.3 * Math.PI) : 0;
-      b.body.rotation.x = pk * C.PECK_TILT; b.head.rotation.x = pk * 0.5;
-      b.body.position.y = (b.pecker ? 0.04 : 0.02) * Math.sin(Math.min(1, ph / 0.12) * Math.PI); // a little hop into each peck
+      // a peck eases down and back up (no snap): PECK_TIME seconds, then a rest until the next one
+      const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), dur = C.PECK_TIME * (b.pecker ? 1 : 1.6), at = b.t % every;
+      const pk = at < dur ? (1 - Math.cos(at / dur * Math.PI * 2)) / 2 : 0;
+      b.body.rotation.x = pk * (b.pecker ? C.PECK_TILT_BACK : C.PECK_TILT); b.head.rotation.x = pk * (b.pecker ? 0.35 : 0.5);
+      b.body.position.y = BIRD_HIP;
       b.wings.forEach(w => { w.rotation.z = w.userData.sd * 0.08; });
       if (b.flee === 0) { b.flee = 1e-6; b.root.rotation.y = Math.atan2(b.vel.x, b.vel.z); }
       return;

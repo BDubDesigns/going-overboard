@@ -40,25 +40,35 @@ assert(ui.kit.gear.every(q=>q===null)&&ui.bar.every(q=>q===null),'no items at al
 assert(!ui.doll.handle.visible&&!ui.doll.axeHead.visible,'empty hands');
 const birds=ui.wakeBirds;assert.strictEqual(birds.length,L.C.WAKE_BIRDS,'little birds on the beach');
 assert(birds.every(b=>b.placed&&!b.gone&&b.root.visible&&b.flee===null),'standing about');
-{ const hp=new g.w.THREE.Vector3();ui.doll.head.getWorldPosition(hp);const pk=birds[0];
-  assert(pk.pecker&&Math.hypot(pk.root.position.x-hp.x,pk.root.position.z-hp.z)<0.1&&pk.root.position.y>hp.y+0.2,'one is perched on top of your head');
-  assert(Math.abs(Math.sin(pk.root.rotation.y))>0.9,'side-on to the camera, so its pecks show in profile');
+const pe=(t)=>{const e=new g.w.MouseEvent(t,{clientX:200,clientY:300,bubbles:true});e.pointerId=1;e.pointerType='touch';return e;};
+const tapScreen=()=>{doc.getElementById('c').dispatchEvent(pe('pointerdown'));g.w.dispatchEvent(pe('pointerup'));};
+// out cold at first: taps (and Space) do nothing for the first WAKE_LOCK seconds
+tapScreen();g.key(' ',true);g.key(' ',false);frame(30);
+assert(ui.doll.body.rotation.x>1.2&&birds.every(b=>b.flee===null),'too soon: still facedown, the birds stay');
+assert(!/wake up/.test(doc.getElementById('hint').textContent),'no wake-up tip yet');
+{ const V=()=>new g.w.THREE.Vector3(),hp=V(),bk=V();ui.doll.head.getWorldPosition(hp);ui.doll.sockets.back.getWorldPosition(bk);const pk=birds[0];
+  // Dec 20 (his phone test): it sits on your back and pecks the back of your head, a small eased lean
+  assert(pk.pecker&&Math.hypot(pk.root.position.x-bk.x,pk.root.position.z-bk.z)<0.3&&pk.root.position.y>bk.y&&pk.legs.every(l=>!l.visible),'one sits on your back');
+  assert(Math.abs(Math.sin(pk.root.rotation.y))>0.9&&Math.cos(pk.root.rotation.y-A.yaw)>0.9,'facing your head, side-on to the camera so its pecks show in profile');
   assert(pk.root.scale.x===L.C.BIRD_SIZE,'drawn big enough to see');
-  const cd=ui.camera.position.distanceTo(A.pos);assert(cd<7,'the camera is in close on you ('+cd.toFixed(1)+')');
+  const cd=ui.camera.position.distanceTo(A.pos);assert(cd>5.5&&cd<7.5,'the camera is in close on you, not too close ('+cd.toFixed(1)+')');
   { const v=hp.clone().project(ui.camera);assert(Math.abs(v.x)<0.5&&Math.abs(v.y)<0.5,'your head near the middle of the screen'); }
-  let lo=9,hi=-9;for(let i=0;i<40;i++){frame();lo=Math.min(lo,pk.body.rotation.x);hi=Math.max(hi,pk.body.rotation.x);}
-  assert(hi-lo>L.C.PECK_TILT*0.8,'and pecks at it, big ('+lo.toFixed(2)+' to '+hi.toFixed(2)+')');
+  let lo=9,hi=-9,near=9,far=0,jump=0,last=null;
+  for(let i=0;i<60;i++){frame();const r=pk.body.rotation.x;lo=Math.min(lo,r);hi=Math.max(hi,r);if(last!==null)jump=Math.max(jump,Math.abs(r-last));last=r;
+    ui.doll.head.getWorldPosition(hp);const d=pk.beak.localToWorld(V().set(0,0.045,0)).distanceTo(hp);near=Math.min(near,d);far=Math.max(far,d);}
+  assert(hi-lo>L.C.PECK_TILT_BACK*0.9,'it pecks ('+lo.toFixed(2)+' to '+hi.toFixed(2)+')');
+  assert(near<0.31&&near>0.25&&far>0.4,'its beak reaches the back of your head without sinking into it ('+near.toFixed(3)+' to '+far.toFixed(3)+')');
+  assert(jump<L.C.PECK_TILT_BACK*0.3,'eased, no snapping (biggest step '+jump.toFixed(3)+')');
+  // the ones on the sand stay on their legs as they bend to peck
+  const sb=birds[1];let gap=0,bend=0;
+  for(let i=0;i<160;i++){frame();bend=Math.max(bend,sb.body.rotation.x);gap=Math.max(gap,Math.abs(sb.body.localToWorld(V()).y-sb.legs[0].localToWorld(V().set(0,0.05,0)).y));}
+  assert(bend>L.C.PECK_TILT*0.9&&gap<0.01,'a bird on the sand bends right down and its body stays on its legs (gap '+gap.toFixed(3)+')');
   assert(birds.slice(1).every(b=>Math.hypot(b.root.position.x-A.pos.x,b.root.position.z-A.pos.z)<3),'the rest a few steps off'); }
 ui.openPhone();assert(!ui.phoneOpen,'the phone can\'t open before you have one');
 g.key('t',true);g.key('t',false);assert(!ui.phoneOpen);
 const at0=A.pos.clone();g.key('d',true);frame(30);g.key('d',false);assert(A.pos.distanceTo(at0)<0.01,'can\'t walk facedown');
-const pe=(t)=>{const e=new g.w.MouseEvent(t,{clientX:200,clientY:300,bubbles:true});e.pointerId=1;e.pointerType='touch';return e;};
-const tapScreen=()=>{doc.getElementById('c').dispatchEvent(pe('pointerdown'));g.w.dispatchEvent(pe('pointerup'));};
-// out cold at first: taps (and Space) do nothing for the first WAKE_LOCK seconds (75 frames so far: about 1.2 s)
-tapScreen();g.key(' ',true);g.key(' ',false);frame(30);
-assert(ui.doll.body.rotation.x>1.2&&birds.every(b=>b.flee===null),'too soon: still facedown, the birds stay');
-assert(!/wake up/.test(doc.getElementById('hint').textContent),'no wake-up tip yet');
-frame(Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-105);assert(/wake up/.test(doc.getElementById('hint').textContent),'then it tells you how to wake: '+doc.getElementById('hint').textContent);
+
+frame(Math.max(1,Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-(5+30+30+60+160)));assert(/wake up/.test(doc.getElementById('hint').textContent),'then it tells you how to wake: '+doc.getElementById('hint').textContent);
 // tap anywhere to wake: the birds fly off
 const y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
 frame(30);assert(birds.every((b,i)=>b.flee>0&&b.root.position.y>y0[i]+0.4),'the birds take off');
