@@ -1,0 +1,135 @@
+# What you can do in Going Overboard
+
+What a player can actually do in the game right now, grouped by system. It's written from the code, so it
+says what's in the game, not what's planned (plans live in Notion). Every PR that adds, changes or removes
+something a player can do updates this file in the same change (see AGENTS.md).
+
+Numbers (costs, caps, timings) live in `src/data/`; this file names them only where they help.
+
+## The opening
+
+- Wash up facedown on the home island's beach with nothing at all. Little birds poke about, one pecking the
+  back of your head. Taps do nothing for the first 3 seconds, then a tap wakes you.
+- Get up slowly: turn your head, scare the birds off, push up onto hands and knees, cough up sand, stand.
+- John Owliver flies in and says hello. He tosses you the red fire axe (a New item card shows it).
+- The tutorial pointer rings the quick bar while he talks about it, then the Gear button while he tells you
+  to tap it. Tapping Gear then ends the talk and opens the Gear page.
+- On the Gear page the pointer shows the fire axe in your bar, then the Axe slot once you lift it. Tap or
+  double-tap the axe, or hold and drag it, to put it on.
+- He explains that tools come out by themselves, then gives the first job: chop down a tree.
+- Chop the tree: he hands you the phone and the ice pick (each with a New item card).
+- Then the crabs scuttle up out of the surf, he has a word about them, and flies home by the workbench.
+- No crabs come out on the home island until the opening is done.
+- Only a brand new island (or Start over) starts with the opening; saves part way through pick it back up.
+
+## Moving about
+
+- Walk by dragging on the left side of the screen (or WASD / arrow keys). One action button does whatever is
+  in front of you.
+- Trees in the way between the camera and you (or your unicorn, a crab, a flower, a drop) fade see-through.
+- Sail from the dock to Pebble Rock and back: the boat sails off screen and arrives at the other island.
+- Ride your unicorn (below).
+
+## Your quick bar and items
+
+- A 5-slot quick bar along the bottom. Stacks have caps (bulk like wood and stone 50, rare 20, creature drops
+  10, cooked food 5, tools, gear and whole shells 1). No weight.
+- Tap a slot to see what it is; tap something placeable to start building with it; tap food to eat it; tap a
+  tool to put it on.
+- Long-press a stack (about a third of a second) to lift it, then drag it:
+  - onto another slot in your bar, a chest or your gear to move, top up or swap it;
+  - onto the ground to drop it there (pick it back up later);
+  - into the sea to toss it ("Return from whence you came..."). The sea washes each tossed stack back up on
+    your home beach once, at the next sunrise.
+- A full bar: things you'd pick up wait on the ground until you make room.
+- Anyone handing you something checks it fits first. If your bar is full, they wait and tell you to make room
+  (Owliver: "Your pockets are bursting..."), and the pointer shows you how to drop something.
+
+## Gear (tools on your body)
+
+- Four gear slots: Axe, Pickaxe, Weapon, Armor. Walk up to something and the right tool comes out by itself.
+- Open Gear (top right) to put tools on or take them off: tap or double-tap a tool in your bar, hold and drag
+  it to its slot, or tap a gear slot to take a tool off.
+- No weapon means you bonk with your paws. Claw gloves hit harder.
+- Crab shell armor takes half a heart off each hit, wears down, cracks, and is fixed at the workbench with
+  cracked shells. Gear shows on your character.
+
+## Gathering
+
+- Chop trees for wood (the sturdy axe takes fewer hits). Felled trees leave stumps.
+- Mine rocks for stone, sometimes crystal; any rock hit has a small chance of flint.
+- Drops (logs, stones, crystals, shells, creature drops) fly out and come to you when you walk over them.
+- Pick starflowers in Starflower Meadow, across the river.
+- At each sunrise on the home island: shells wash up on the beach, sometimes a sapling sprouts (a tree by the
+  next sunrise), sometimes a glimmer rock with crystal turns up (gone by the next sunrise).
+
+## Crafting and building
+
+- The workbench crafts by tab (Tools, Outdoor, Home, Unicorn): sturdy axe, claw gloves, crab shell armor,
+  fence, crystal lamp, campfire, shell chest, bed, flower crown (for your unicorn), and a castaway's gift
+  (the throne) while they're asking for it.
+- Build mode places what you made on the tile grid in front of you (home island only); the action button
+  places it or picks it back up.
+- Fences block. Crystal lamps light the night. The shell chest holds 10 stacks (tap to move a stack across,
+  quick stack puts away anything it already holds). The bed sleeps you through the night.
+
+## The campfire and food
+
+- Light a campfire with flint; logs keep it burning for a while each.
+- Cook crab meat and bog meat, brew starflower tea; things cook one at a time and hop off the fire to you.
+- Hang raw hide by the fire to dry it into leather.
+- Eat from the bar: cooked crab and bog roast give hearts back; starflower tea makes your unicorn gallop
+  faster (its time only counts down while you ride). No hunger.
+
+## Hearts, fainting and sleep
+
+- Five hearts. Hits take whole or half hearts; away from danger they come back one at a time.
+- At none you faint and wake at home (beside your bed if you have one). A little of each stack stays where you
+  fell, sparkling, to go back for. Gear is never lost.
+- Sleep in your bed to skip the night and fill your hearts.
+
+## Creatures
+
+- Clacker crabs on the home beach: they scuttle sideways, clack when you're close and pinch if you get closer.
+  Bonk them for crab meat, a shell (whole or cracked) and sometimes a claw. Beaten ones come back later.
+- Bogdogs on Pebble Rock: grumpy swamp wolves, more at night (glowing eyes). Bonk them for raw hide, bog meat
+  and, rarely, a fang.
+- Hit pips show how many more hits something needs. Creatures leave you alone while you ride your unicorn.
+- The bestiary (pause Menu) shows every creature you've met: the model, a funny line, where and when it shows
+  up, what it drops, and how many you've met and bonked.
+
+## Your unicorn
+
+- It waits across the river in Starflower Meadow, then comes to say hi and you name it.
+- Walk up and tap to hop on, steer with the same stick (much faster), tap to hop off.
+- Ride at the river (or tap the rainbow) to leap across. The Call button brings it to you on the home island.
+
+## Castaways
+
+- John Owliver is your guide: he lives by the workbench, and you can walk up and chat any time.
+- Castaways talk in speech bubbles that type out; tap to finish a line, tap again for the next. They turn to
+  face you when you talk, and both of you cheat a little toward the camera.
+- Emperor Payne Gwenn belly-slides out of the sea once you have the phone and have bonked a crab. Owliver
+  brings the news. Talk to him for his ask (a throne, at the workbench's Home tab), bring it, and he moves in:
+  builds a hut and sits on his throne out front, getting up for a stroll now and then.
+
+## The phone
+
+- Tasks: 5 daily tasks that refill forever. Finish one in the world, then tap it to collect Horseshoes. The
+  first 5 each game day pay double.
+- Goals: long counts with 4 stamps each (Lumberjack, Rock Hound, Crab Wrangler, Maker, Rainbow Leaper,
+  Starflower Picker, Camp Cook).
+- Horseshoes are the money.
+
+## Day and night
+
+- A game-day clock with a sun and moon. Nights are dark; lamps, campfires and the unicorn's horn glow.
+- Everything that changes daily runs on the game day, never the real date.
+
+## Menu, tips and saving
+
+- The pause Menu: sound on or off, show tips again, the bestiary, and Start over (a brand new island).
+- First-time tips show once each, at a quiet moment; tap one to hide it.
+- Autosave to this phone every few seconds when something changed, and when you leave. A save that doesn't
+  fit the game is discarded and logged.
+- A hidden grown-ups' menu (a corner tap pattern) sends playtest logs and shows a code to quote.

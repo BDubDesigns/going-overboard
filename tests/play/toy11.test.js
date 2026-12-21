@@ -117,7 +117,16 @@ assert(!L.equipped(ui.kit,'axe'),'no axe yet');
 g.key('d',true);frame(20);g.key('d',false);const at1=A.pos.clone();frame(5);g.key('d',true);frame(20);g.key('d',false);assert(A.pos.distanceTo(at1)<0.01,'you stay put while they talk');
 // tap through to his fourth line: once it has typed out he tosses you the fire axe, and the New item card shows it
 for(let i=0;i<20&&ui.talk&&ui.talk.i<3;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert.strictEqual(ui.talk.i,3);ui.nextTalk();frame(2);
+assert.strictEqual(ui.talk.i,3);
+// pockets full: he won't hand anything over until you make room (Brandon, Dec 21)
+{ for(let k=0;k<ui.bar.length;k++)ui.bar[k]={id:'stone',n:L.capOf('stone')};ui.renderBar();
+  ui.nextTalk();frame(3);
+  assert(ui.talk.full&&ui.handOvers.length===0&&tx()===L.GUIDES.owliver.full[0]&&!L.countOf(ui.bar,'axe'),'a full bar: no hand-over, and he says why');
+  assert(ui.coach.on&&ui.coach.target===doc.getElementById('bar')&&doc.querySelector('.coach-tip').textContent===data.tutorial.steps.makeRoom.text,'the pointer shows you how to make room');
+  ui.nextTalk();ui.nextTalk();frame(3);assert(ui.talk.i===3&&ui.talk.full&&tx()===L.GUIDES.owliver.full[0],'taps don\'t move him on');
+  ui.bar[2]=null;ui.renderBar();frame(2);
+  assert(!ui.talk.full&&ui.handOvers.length===1&&ui.talk.wait,'room made: he tosses it over');
+  for(let k=0;k<ui.bar.length;k++)ui.bar[k]=null;ui.renderBar(); }
 assert(ui.handOvers.length===1&&ui.talk.wait,'he tosses it over, and the talk waits');
 ui.nextTalk();ui.nextTalk();assert.strictEqual(ui.talk.i,3,'taps can\'t skip the hand-over');
 frame(Math.ceil(L.C.HAND_TIME/0.016)+2);assert(ui.handOvers.length===0&&ui.card.on,'it lands, and the card shows');
@@ -142,6 +151,8 @@ assert.strictEqual(tipBox().textContent,data.tutorial.steps.gearButton.text);
 // tap Gear while he says it: that's the answer, so the talk ends and Gear opens on the axe in your bar
 doc.getElementById('gearb').dispatchEvent(new g.w.MouseEvent('pointerdown',{bubbles:true}));frame(3);
 assert(!ui.talk&&ui.intro.step==='gear'&&ui.gearOpen,'the talk ends and Gear opens');
+const homeCrabs=()=>ui.crabs.filter(c=>c.isl===0);
+assert(homeCrabs().length&&homeCrabs().every(c=>!c.on&&!c.root.visible),'no crabs out yet: they wait in the surf until the opening is done');
 const axeK=ui.bar.findIndex(q=>q&&q.id==='axe'),gbarSlot=()=>doc.querySelectorAll('#gbar .slot')[axeK];
 assert(ui.coachStep==='pickAxe'&&ui.coach.target===gbarSlot(),'on the Gear page it points at the axe in your bar first');
 assert.strictEqual(tipBox().textContent,data.tutorial.steps.pickAxe.text);
@@ -191,7 +202,16 @@ assert(ui.card.on&&/Phone/.test(doc.querySelector('.icard-wrap').textContent),'w
 assert(!L.equipped(ui.kit,'pick'),'no ice pick yet');ui.card.close();frame(2);assert.strictEqual(ui.talk.i,2,'closing it moves the talk on');
 ui.nextTalk();frame(HF);assert(ui.card.on&&/Ice pick/.test(doc.querySelector('.icard-wrap').textContent),'the ice pick, with its own card');assert.strictEqual(L.equipped(ui.kit,'pick'),'pick','straight on');ui.card.close();frame(2);
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert.strictEqual(ui.intro.step,'done');assert(/Phone/.test(doc.getElementById('hint').textContent),'a word about the phone');
+assert.strictEqual(ui.intro.step,'done');
+// the crabs come up out of the surf, one after another, then he has a word about them
+{ const surf=homeCrabs().filter(c=>c.surf);assert(surf.length>=1,'crabs come out of the surf ('+surf.length+')');
+  const c0=surf[0];frame(2);assert(c0.root.visible&&!L.groundAt(hg,c0.surf.fx,c0.surf.fz),'the first starts out in the sea');
+  assert(c0.root.position.y<(L.heightAt(hg,c0.surf.tx,c0.surf.tz)||0.5),'still coming up out of the water');
+  for(let i=0;i<400&&!ui.talk;i++)frame();
+  assert(homeCrabs().every(c=>!c.surf)&&surf.every(c=>c.on&&c.root.visible&&L.groundAt(hg,c.x,c.z)),'all up the beach');
+  assert(ui.talk&&ui.talk.lines[0]===L.GUIDES.owliver.crabs[0],'he says a word about the Clackers');
+  for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();} }
+frame(3);assert(/Phone/.test(doc.getElementById('hint').textContent),'a word about the phone');
 for(let i=0;i<300&&ui.gd.fly;i++)frame();
 const s=hg.marks['@'][0],sp=L.center(hg,s.c,s.r);assert(Math.hypot(ui.gd.pos.x-sp.x,ui.gd.pos.z-sp.z)<7,'they settle by the workbench');
 ui.openPhone();assert(ui.phoneOpen,'the phone opens now');ui.closeSheet();frame(2);

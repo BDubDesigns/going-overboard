@@ -103,6 +103,9 @@ export const tuning = {
   WAKE_CAM_UP: 3.8, // camera height above you
   WAKE_CAM_BACK: 5.3, // ...and how far toward the screen (the normal camera is 11.5 and 11.5)
   WAKE_CAM_AHEAD: 0.6, // it looks at this far ahead of your middle, toward your head
+  SURF_TIME: 1.2, // seconds a crab takes to scuttle up out of the surf at the end of the opening
+  SURF_GAP: 0.4, // seconds between one crab and the next coming out of the surf
+  SURF_OUT: 1.6, // how far out in the sea (tiles) each one starts
   HAND_TIME: 0.55, // seconds a handed-over item takes to arc from the giver to you (then the New item card)
   GEARED_WAIT: 0.8, // seconds you see your axe land in its gear slot before the Gear page closes and he talks
   DOUBLE_TAP: 0.4, // seconds after a tap puts a tool on when a second tap on the same slot is part of a double-tap

@@ -166,6 +166,9 @@ const creatureSchema = z.object({
     awayAlways: z.boolean(),
     jitter: nonNeg,
     pop: z.enum(['grow', 'puff']),
+    /** 'surf': none come out until the opening is done (axe on, first tree down, phone in hand); then the
+     * first few scuttle up out of the sea near you and the guide says his `crabs` lines (Brandon, Dec 21). */
+    afterIntro: z.enum(['surf']).optional(),
   }),
   drops: z.array(
     z.object({
@@ -242,6 +245,10 @@ const castawaySchema = z.object({
       reward: z.array(z.object({ line: count, step: id })).optional(),
     })
     .optional(),
+  /** What they say when a hand-over won't fit in your bar: the hand-over waits until you make room. */
+  full: lines.optional(),
+  /** The guide's lines when the crabs first come out of the surf, at the end of the opening. */
+  crabs: lines.optional(),
   /** The guide's lines once you've put on the tool he gave you to your bar (the opening's gear step). */
   geared: lines.optional(),
   idle: lines,

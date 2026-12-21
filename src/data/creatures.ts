@@ -46,7 +46,15 @@ export const creatures: GameDataInput['creatures']['creatures'] = {
     },
     bonk: { stun: 0.6, cool: 0.8, kb: 5, puffs: 8, spread: 1.1 },
     move: { WALK: 1.3, CHASE: 3, CLOSE: 1.15, PINCH: 1.7, WIND: 0.45, COOL: 1.4, R: 0.35 },
-    spawn: { spread: true, away: 5, apart: 3, awayAlways: true, jitter: 0, pop: 'grow' },
+    spawn: {
+      spread: true,
+      away: 5,
+      apart: 3,
+      awayAlways: true,
+      jitter: 0,
+      pop: 'grow',
+      afterIntro: 'surf', // none until you've got the axe on and the first tree down (Brandon, Dec 21)
+    },
     drops: [
       { id: 'meat' },
       { id: 'shellIntact', chance: C.SHELL_INTACT, or: 'shellCracked' },

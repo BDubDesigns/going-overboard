@@ -71,6 +71,15 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
         { line: 5, step: 'gearButton' },
       ],
     },
+    /** A hand-over that won't fit waits, and he says this until you've made room (Brandon, Dec 21). */
+    full: [
+      "Your pockets are bursting. I'm not handing you anything until you make room. I've seen what happens. Pool noodles everywhere.",
+    ],
+    /** The crabs come out of the surf once the opening's done. */
+    crabs: [
+      'Oh. The Clackers are back. They hide in the surf whenever anybody yells about a ship.',
+      'They pinch, so bonk them first. They drop shells, meat and the odd claw. Nothing personal. They just really love their beach.',
+    ],
     idle: [
       'Breaking news: still on an island. More at sunrise.',
       "I'm keeping a list of everything that went wrong on that cruise. It's on its fourth log.",

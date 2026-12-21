@@ -32,5 +32,11 @@ export const tutorial: GameDataInput['tutorial'] = {
       from: 'right',
     },
     dropAxe: { target: 'gearSlot:axe', text: 'Drop it in the Axe slot', from: 'right' },
+    // a hand-over that won't fit: the castaway waits, and this shows you how to make room
+    makeRoom: {
+      target: 'quickBar',
+      text: 'Hold something in your bar and drag it onto the sand to drop it',
+      from: 'left',
+    },
   },
 };
