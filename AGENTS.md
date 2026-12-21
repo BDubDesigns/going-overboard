@@ -127,6 +127,11 @@ The owner often starts and steers work from a phone, away from the laptop the ag
 - **Cheap phones count.** Every 3D screen must run on a budget phone (Galaxy A15 class): cap the
   pixel ratio, and when the game grows a graphics tier, tiers change only what's drawn, never the
   rules, so a round plays the same on every phone.
+- **Tutorial pointers match what they point at.** The green ring takes the target's own shape
+  (round for a round button, the same rounded box for a box) and never hides a label: the ring and
+  arrow are see-through and the arrow stops short. One shared pointer, `src/view/coach.ts`, reads the
+  shape from the target; steps live in `src/data/tutorial.ts`. Show a step on the line that talks
+  about it (a castaway's `points`), not after the talk ends. (Brandon, Dec 21.)
 - **No save migrations before launch.** A save that doesn't fit the data is discarded and logged.
 - Exact dependency versions; TypeScript strict; match the surrounding code's style and comments.
 

@@ -44,6 +44,16 @@ describe('game data', () => {
     expect(() =>
       parseGameData(withGives({ reward: { line: 99, item: 'pick', to: 'gear' } })),
     ).toThrow(/no line 99 in reward/);
+    const withPoints = (points: typeof owl.points) => ({
+      ...rawGameData,
+      castaways: { ...cs, castaways: { ...cs.castaways, owliver: { ...owl, points } } },
+    });
+    expect(() => parseGameData(withPoints({ hello: [{ line: 4, step: 'nope' }] }))).toThrow(
+      /no tutorial step "nope"/,
+    );
+    expect(() => parseGameData(withPoints({ hello: [{ line: 40, step: 'quickBar' }] }))).toThrow(
+      /no line 40 in hello/,
+    );
   });
 
   it('fails loudly when getting up off the beach does not end standing', () => {

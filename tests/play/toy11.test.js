@@ -124,21 +124,39 @@ frame(Math.ceil(L.C.HAND_TIME/0.016)+2);assert(ui.handOvers.length===0&&ui.card.
 { const cw=doc.querySelector('.icard-wrap');assert(!cw.classList.contains('hide')&&/New item/.test(cw.textContent)&&/Fire axe/.test(cw.textContent)&&/emergency/.test(cw.textContent)&&cw.querySelector('.icard-pic svg'),'New item: the fire axe, its picture and a line about it');
   assert.strictEqual(L.countOf(ui.bar,'axe'),1,'it went into your quick bar');assert(!L.equipped(ui.kit,'axe'),'not on yet');
   g.key(' ',true);g.key(' ',false);frame(2);assert(!ui.card.on&&cw.classList.contains('hide')&&ui.talk.i===4,'closing the card carries the talk on'); }
-// the quick bar, then Gear; he stops talking and the pointer takes over
-for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert(!ui.talk&&ui.intro.step==='gear','the gear step');
-frame(3);
+// the quick bar, then Gear: the pointer lands on each one while he's talking about it (Brandon, Dec 21)
 const coachEl=()=>doc.querySelector('.coach'),ring=()=>doc.querySelector('.coach-ring'),tipBox=()=>doc.querySelector('.coach-tip');
-assert(ui.coachStep==='gearButton'&&ui.coach.on&&ui.coach.target===doc.getElementById('gearb')&&!coachEl().classList.contains('hide'),'the pointer is on the Gear button');
-assert.strictEqual(tipBox().textContent,data.tutorial.steps.gearButton.text,'with its tip');
+frame(3);
+assert(ui.talk&&ui.talk.i===4&&/row of boxes/.test(ui.talk.lines[4]),'his quick bar line');
+assert(ui.coach.on&&ui.coach.target===doc.getElementById('bar')&&!coachEl().classList.contains('hide'),'the pointer is on the whole quick bar while he says it');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.quickBar.text,'with its tip');
 assert(doc.querySelector('.coach-arrow .line').getAttribute('d').startsWith('M'),'and an arrow');
-// tap Gear: the pointer moves to the Axe slot
+assert(!talkEl.classList.contains('hide'),'his bubble stays up');
+// Gear waits while he's on another line
+doc.getElementById('gearb').dispatchEvent(new g.w.MouseEvent('pointerdown',{bubbles:true}));frame(2);
+assert(!ui.gearOpen&&ui.talk&&ui.talk.i===4,'tapping Gear on the quick bar line does nothing yet');
+ui.nextTalk();ui.nextTalk();frame(3);
+assert(ui.talk&&ui.talk.i===5&&/Tap Gear/.test(ui.talk.lines[5]),'his Gear line');
+assert(ui.coach.on&&ui.coach.target===doc.getElementById('gearb'),'the pointer moves to Gear as soon as he mentions it');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.gearButton.text);
+// tap Gear while he says it: that's the answer, so the talk ends and Gear opens on the axe in your bar
 doc.getElementById('gearb').dispatchEvent(new g.w.MouseEvent('pointerdown',{bubbles:true}));frame(3);
-assert(ui.coachStep==='equipAxe'&&ui.coach.target===doc.querySelectorAll('#gslots .slot')[L.gearIndex('axe')],'on the Gear page it points at the Axe slot');
-assert.strictEqual(tipBox().textContent,data.tutorial.steps.equipAxe.text);
-// drag it in (tapping it works too): it goes on, the pointer goes, the page closes and he explains tool buttons
-{ const k=ui.bar.findIndex(q=>q&&q.id==='axe');doc.querySelectorAll('#gbar .slot')[k].click(); }
-frame(3);assert(L.equipped(ui.kit,'axe')==='axe'&&!ui.coach.on&&coachEl().classList.contains('hide'),'the axe is on, and the pointer is gone');
+assert(!ui.talk&&ui.intro.step==='gear'&&ui.gearOpen,'the talk ends and Gear opens');
+const axeK=ui.bar.findIndex(q=>q&&q.id==='axe'),gbarSlot=()=>doc.querySelectorAll('#gbar .slot')[axeK];
+assert(ui.coachStep==='pickAxe'&&ui.coach.target===gbarSlot(),'on the Gear page it points at the axe in your bar first');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.pickAxe.text);
+assert(/tap a tool to put it on, or hold it and drag it up/.test(doc.querySelector('#gear .lab').textContent),'the page says the same as the tip');
+// lift it: the pointer moves to the Axe slot; let go somewhere else and it's back on the axe
+const pev=(el,type,x,y)=>{const e=new g.w.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{clientX:x,clientY:y,pointerId:21,pointerType:'touch'});el.dispatchEvent(e);};
+{ pev(gbarSlot(),'pointerdown',100,700);ui.liftDrag();frame(2);
+  assert(ui.drag&&ui.drag.on&&ui.coachStep==='dropAxe'&&ui.coach.target===doc.querySelectorAll('#gslots .slot')[L.gearIndex('axe')],'once you lift it, it points at the Axe slot');
+  assert.strictEqual(tipBox().textContent,data.tutorial.steps.dropAxe.text);
+  pev(g.w,'pointerup',100,700);frame(2);
+  assert(!L.equipped(ui.kit,'axe')&&ui.coachStep==='pickAxe'&&ui.coach.target===gbarSlot(),'dropped nowhere: back to the axe'); }
+// double-tap it: the first tap puts it on, the second can't take it back off (wait out the after-drag guard first)
+{ const until=Date.now()+500;while(Date.now()<until){/* the tap after a drag isn't a tap */} }
+gbarSlot().click();gbarSlot().click();
+frame(3);assert(L.equipped(ui.kit,'axe')==='axe'&&!ui.coach.on&&coachEl().classList.contains('hide'),'a double-tap puts the axe on, and the pointer is gone');
 frame(Math.ceil(L.C.GEARED_WAIT/0.016)+4);
 for(let i=0;i<300&&!ui.talk;i++)frame();
 assert(ui.talk&&ui.talk.lines[1]===L.GUIDES.owliver.geared[1]&&/pops up by itself/.test(ui.talk.lines[1]),'he explains that tools come out on their own');
@@ -209,5 +227,11 @@ const g5=boot({intro:{step:'reward',guide:'owliver'}});for(let i=0;i<300&&!g5.ui
   for(let i=0;i<6;i++){const q=[[3,1],[-3,1],[1,3],[-1,-3],[3,-1],[-3,-1]][i];if(L.walkTile(hg3,k.c+q[0],k.r+q[1])&&!u.placed.some(p=>p.c===k.c+q[0]&&p.r===k.r+q[1]))u.placeItem('lamp',0,k.c+q[0],k.r+q[1],false);}
   g3.frame(3);assert(u.PLIGHTS.filter(l=>l.intensity>0).length<=4&&lights()===4,'more lamps than lights: the nearest get them');
 }
+// a double-tap on a tool in your bar puts it on once: the second tap can't swap the old one straight back
+{ const u=g3.ui;u.kit.gear[L.gearIndex('axe')]={id:'axe',n:1};const k=u.bar.findIndex(q=>!q);u.bar[k]={id:'axe2',n:1};
+  assert.strictEqual(u.equipFromBar(k),'ok');assert(L.equipped(u.kit,'axe')==='axe2'&&u.bar[k].id==='axe','the first tap swaps the sturdy axe on');
+  assert.strictEqual(u.equipFromBar(k),'same');assert(L.equipped(u.kit,'axe')==='axe2','the second tap of a double-tap leaves it on');
+  const until=Date.now()+L.C.DOUBLE_TAP*1000+60;while(Date.now()<until){/* wait out the double-tap */}
+  assert.strictEqual(u.equipFromBar(k),'ok');assert(L.equipped(u.kit,'axe')==='axe','a tap a moment later swaps it back'); }
 assert.strictEqual(g.errs.length+g2.errs.length+g3.errs.length+g4.errs.length+g5.errs.length,0,'no errors: '+[g,g2,g3,g4,g5].flatMap(x=>x.errs).join(' | '));
 }, 180_000);

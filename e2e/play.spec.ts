@@ -79,9 +79,19 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
   // the guide says hello: tap through the talk (and close the New item card for the fire axe he hands
   // you) till the pointer shows you the Gear button
   await expect(page.locator('#talk')).toBeVisible({ timeout: 20_000 });
-  const talkThrough = async (until: string) => {
+  // tap until the opening reaches `until` with nobody talking, or (with `step`) until a talk line puts the
+  // pointer on that tutorial step
+  const talkThrough = async (until: string, step?: string) => {
     for (let i = 0; i < 40; i++) {
-      if (
+      if (step) {
+        if (
+          await ui<boolean>(
+            page,
+            `return !!u.coach.on && u.talk && u.talk.points && u.talk.points.some(p => p.line === u.talk.i && p.step === ${JSON.stringify(step)});`,
+          )
+        )
+          return;
+      } else if (
         (await ui<string>(page, `return u.intro.step;`)) === until &&
         !(await ui<boolean>(page, `return !!u.talk;`))
       )
@@ -92,13 +102,40 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
       await page.waitForTimeout(300);
     }
   };
-  await talkThrough('gear');
-  expect(await ui<string>(page, `return u.intro.step;`)).toBe('gear');
-  expect(await ui<number>(page, `return L.countOf(u.bar, 'axe');`)).toBe(1);
+  // he talks about the quick bar: the pointer rings the whole bar while he does
+  await talkThrough('meet', 'quickBar');
+  await expect(page.locator('.coach-tip')).toHaveText(
+    'Your quick bar. Everything you carry goes here',
+  );
+  // then Gear: the pointer moves there on that line, and the ring is round like the button
+  await talkThrough('meet', 'gearButton');
   await expect(page.locator('.coach-tip')).toHaveText('Tap Gear to put your tools on');
+  const radius = await page
+    .locator('.coach-ring')
+    .evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+  expect(radius).toMatch(/%/);
+  // tapping Gear on that line ends the talk and opens the Gear page on the axe in your bar
   await page.locator('#gearb').tap();
-  await expect(page.locator('.coach-tip')).toContainText('drag it up into the Axe slot');
-  // tap the axe in your bar on the Gear page (holding and dragging works too): it goes on
+  await expect.poll(() => ui<string>(page, `return u.intro.step;`)).toBe('gear');
+  expect(await ui<number>(page, `return L.countOf(u.bar, 'axe');`)).toBe(1);
+  await expect(page.locator('.coach-tip')).toContainText('Tap your fire axe');
+  // the arrow keeps clear of the Gear page's title
+  const clear = await page.evaluate(() => {
+    const a = document.querySelector<SVGPathElement>('.coach-arrow .line');
+    const h = document.querySelector('#gear h2');
+    if (!a || !h) return false;
+    const t = h.getBoundingClientRect();
+    const n = a.getTotalLength();
+    for (let k = 0; k <= 40; k++) {
+      const p = a.getPointAtLength((n * k) / 40);
+      if (p.x > t.left - 4 && p.x < t.right + 4 && p.y > t.top - 4 && p.y < t.bottom + 4)
+        return false;
+    }
+    return true;
+  });
+  expect(clear).toBe(true);
+  // double-tap the axe in your bar (holding and dragging works too): it goes on
+  await page.locator('#gbar .slot').first().tap();
   await page.locator('#gbar .slot').first().tap();
   await expect.poll(() => ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
   await expect(page.locator('.coach')).toBeHidden();

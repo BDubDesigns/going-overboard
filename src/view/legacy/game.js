@@ -2870,6 +2870,7 @@ $('gico').innerHTML = ICONS.gear;
 const EMPTY_LOOK = { axe: 'axe', pick: 'pick', weapon: 'gloves', armor: 'shellArmor' };
 function openGear() {
   if (menuOpen || actor.mode !== 'walk' || sleepOn() || koOn()) return;
+  if (talkOn() && !gearTalkDone()) return;
   gearOpen = true; openSheet(gearEl); renderGear();
 }
 function renderGear() {
@@ -2894,12 +2895,26 @@ function renderGear() {
   gfootEl.textContent = (!kit.gear[L.gearIndex('weapon')] ? 'No weapon yet, so you bonk with your paws. 2 crab claws make claw gloves. ' : '') +
     (ar && L.cracked(kit, ar) ? 'Your ' + L.nameOf(ar).toLowerCase() + ' is cracked: ' + C.SHELL_FIX + ' cracked shells fix it at the workbench. ' : '') + (touchy ? 'Hold a stack to drag it' : 'Press 1 to 5 to put on a tool. Hold a stack to drag it. Esc to close');
 }
+// Tapping Gear while the line that points at it is up: that's the answer, so the talk ends and Gear opens.
+// Any other time someone's talking, Gear waits until they're done.
+function gearTalkDone() {
+  const tp = talkPoint();
+  if (!tp || tp.step !== 'gearButton' || talk.i !== talk.lines.length - 1) return false;
+  talk.shown = talk.lines[talk.i].length; nextTalk();
+  return !talkOn();
+}
 function bumpGear() { gearB.classList.remove('bump'); void gearB.offsetWidth; gearB.classList.add('bump'); }
 function bumpWhere(name, i) { document.querySelectorAll(`.slot[data-list="${name}"][data-i="${i}"]`).forEach(el => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }); }
+// a double-tap is a tap that puts it on and a second tap on the same slot: that second one is ignored, so
+// it can't put back on what the first tap took off (Brandon, Dec 21: double-tapping should equip too)
+let eqTapI = -1, eqTapT = -1e9;
 function equipFromBar(i) {
-  Sfx.init(); const q = bar[i]; if (!q) return 'none';
+  Sfx.init();
+  if (i === eqTapI && performance.now() - eqTapT < C.DOUBLE_TAP * 1000) return 'same';
+  const q = bar[i]; if (!q) return 'none';
   const r = L.equip(bar, i, kit);
   if (r !== 'ok') { Sfx.pop(1); showHint(L.nameOf(q.id) + ': ' + q.n + ' of ' + L.capOf(q.id) + '. Only tools go in your gear', 2.2); return r; }
+  eqTapI = i; eqTapT = performance.now();
   Sfx.pop(3); buzz(10); showTool(); renderBar();
   const g = L.gearIndex(L.gearOf(q.id)); bumpWhere('gear', g); bumpWhere('bar', i);
   if (!gearOpen) { bumpGear(); showHint(L.nameOf(q.id) + ' is on' + (bar[i] ? '. ' + L.nameOf(bar[i].id) + ' went to your bar' : ''), 2.4); }
@@ -3274,11 +3289,12 @@ function stepFade(dt) {
 let hudKey = '';
 function stepHud() {
   const walk = actor.mode === 'walk' && !voyage;
-  const showGear = walk && !menuOpen && !sleepOn() && !koOn() && !introBusy(), showHearts = !menuOpen && (walk || koOn() || actor.mode === 'ride');
+  const tp = talkPoint(), gearLine = !!tp && tp.step === 'gearButton'; // he's telling you to tap Gear: show it
+  const showGear = walk && !menuOpen && !sleepOn() && !koOn() && (!introBusy() || gearLine), showHearts = !menuOpen && (walk || koOn() || actor.mode === 'ride');
   const showCall = showGear && uni.met; // on Pebble Rock too: your unicorn sparkles over the sea
   const showMenu = !menuOpen && !voyage && !sleepOn() && !koOn(), showPhone = showMenu && hasPhone();
   const key = showGear + '|' + showHearts + '|' + showCall + '|' + showMenu + '|' + showPhone;
-  if (key !== hudKey) { hudKey = key; menuB.classList.toggle('hide', !showMenu); phoneB.classList.toggle('hide', !showPhone); hspEl.classList.toggle('hide', !showPhone); gearB.classList.toggle('hide', !showGear); heartsEl.classList.toggle('hide', !showHearts); callB.classList.toggle('hide', !showCall); }
+  if (key !== hudKey) { hudKey = key; menuB.classList.toggle('hide', !showMenu); phoneB.classList.toggle('hide', !showPhone); hspEl.classList.toggle('hide', !showPhone); if (showGear && gearB.classList.contains('hide') && gearLine) bumpGear(); gearB.classList.toggle('hide', !showGear); heartsEl.classList.toggle('hide', !showHearts); callB.classList.toggle('hide', !showCall); }
 }
 function noTool(kind) {
   const slot = toolFor(kind), g = L.GEAR[L.gearIndex(slot)];
@@ -4187,7 +4203,7 @@ function startTalk(lines, opts = {}) {
   const hand = [];
   if (opts.gift !== undefined) hand.push({ line: opts.gift, id: 'phone', to: 'phone' });
   if (opts.give) hand.push({ line: opts.give.line, id: opts.give.item, to: opts.give.to });
-  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who };
+  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who, points: opts.points || null };
   talkN.textContent = who.def.name; talkEl.classList.remove('hide', 'ready'); bumpEl(talkEl);
   talkTx.textContent = ''; joyEnd({ pointerId: joy.id }); hideHint();
   (Sfx[who.B.voice] || Sfx.hoot)();
@@ -4286,18 +4302,23 @@ function stepHandOvers(dt) {
 const coach = createCoach(document);
 let coachStep = null;
 const COACH_TARGETS = {
+  quickBar: () => barEl,
   gearButton: () => gearB,
+  gearBar: id => { if (!gearOpen) return null; const k = bar.findIndex(q => q && q.id === id); return k >= 0 ? gbarEl.children[k] : null; },
   gearSlot: slot => gearOpen ? gslotsEl.children[L.gearIndex(slot)] && gslotsEl.children[L.gearIndex(slot)].firstElementChild : null,
   barItem: id => { const k = bar.findIndex(q => q && q.id === id); return k >= 0 ? barEl.children[k] : null; },
 };
 function coachEl(target) { const [k, arg] = target.split(':'); return COACH_TARGETS[k] ? COACH_TARGETS[k](arg) : null; }
 function coachShow(id) { if (coachStep !== id) { coachStep = id; log('tutorial.step', { id }); } }
 function coachOff() { coachStep = null; coach.hide(); }
+// the step a talk line points at (a castaway's `points`): the pointer lands on what they're talking about
+function talkPoint() { return talk && !talk.wait && talk.points ? talk.points.find(p => p.line === talk.i) : null; }
 // every frame: point at the step's target while it's on screen, else hide until it is
 function stepCoach() {
-  const st = coachStep && data.tutorial.steps[coachStep], el = st && coachEl(st.target);
-  const shown = el && !el.closest('.hide') && !card.on && !talkOn();
-  if (shown) coach.point(el, st.text); else if (coach.on) coach.hide();
+  const tp = talkPoint(), id = tp ? tp.step : talkOn() ? null : coachStep;
+  const st = id && data.tutorial.steps[id], el = st && coachEl(st.target);
+  const shown = el && !el.closest('.hide') && !card.on;
+  if (shown) coach.point(el, st.text, st.from); else if (coach.on) coach.hide();
   if (coach.on) coach.follow();
 }
 // bare: a brand new island (no gear saved), where you wash up with nothing at all and your guide gives you your
@@ -4319,7 +4340,7 @@ function wakeUp() {
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
-  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startGear, give: guideData().gives && guideData().gives.hello }); }, true);
+  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startGear, give: guideData().gives && guideData().gives.hello, points: guideData().points && guideData().points.hello }); }, true);
 }
 // the gear step: the axe he gave you is in your bar; the pointer shows you Gear, then where to drag it
 let gearedT = -1;
@@ -4333,7 +4354,9 @@ function stepGear(dt) {
   if (intro.step !== 'gear') return;
   if (gearedT < 0) {
     if (L.equipped(kit, 'axe')) { gearedT = 0; coachOff(); Sfx.ding(); log('tutorial.done', { id: 'equipAxe' }); return; }
-    coachShow(gearOpen ? 'equipAxe' : 'gearButton');
+    // on the Gear page: the axe in your bar first; once you lift it, the Axe slot it goes in
+    const lifting = drag && drag.on && drag.name === 'bar' && bar[drag.i] && bar[drag.i].id === 'axe';
+    coachShow(!gearOpen ? 'gearButton' : lifting ? 'dropAxe' : 'pickAxe');
     return;
   }
   // put on: a moment to see it land, then the Gear page closes and your guide tells you how tools work
