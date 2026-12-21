@@ -294,6 +294,26 @@ export const lookSchema = z.object({
 
 export const savesSchema = z.object({ key: id, everyS: positive });
 
+/** Getting up off the beach after the waking tap: poses on a timeline (src/data/wake.ts). */
+const wakePose = z.object({
+  t: nonNeg,
+  lean: z.number(),
+  y: nonNeg,
+  arms: z.number(),
+  legs: z.number(),
+  turn: z.number(),
+});
+export const wakeSchema = z.object({
+  keys: z.array(wakePose).min(2),
+  birdsAt: nonNeg,
+  camOutAt: nonNeg,
+  coughs: z.array(nonNeg),
+  cough: z.object({ secs: positive, lean: z.number(), head: z.number(), sand: count }),
+  shake: z.object({ at: nonNeg, secs: positive, tilt: nonNeg, times: count }),
+  sayAt: nonNeg,
+  doneAt: positive,
+});
+
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
  *  card. A step names its target by a key the view knows (`gearButton`, `gearSlot:axe`, ...). */
 export const tutorialSchema = z.object({
@@ -324,6 +344,7 @@ export const gameDataShape = z.object({
   view: viewSchema,
   timing: timingSchema,
   tutorial: tutorialSchema,
+  wake: wakeSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
 });

@@ -3686,12 +3686,16 @@ function poseDoll(dt) {
     if (doll.tool === 'pick') ra -= 0.25; // rocks sit lower than a trunk
   }
   if (koOn() && !koMoved) lean = -Math.min(1, koT / 0.45) * 1.25; // flop over backwards
-  const wl = wakeLean(); // washed up facedown on the beach, then pushing up
-  if (wl) { lean = wl.lean; ra = wl.arms; doll.arms[1].rotation.x = wl.arms; doll.root.position.y += wl.y; }
+  const wl = wakePose(); // washed up facedown on the beach, then getting up (data/wake.ts)
+  if (wl) {
+    lean = wl.lean; ra = wl.arms; doll.arms[1].rotation.x = wl.arms; doll.root.position.y += wl.y;
+    doll.legs[0].rotation.x = doll.legs[1].rotation.x = wl.legs; doll.body.rotation.z = wl.tilt;
+  }
   if (doll.throwT > 0) { doll.throwT = Math.max(0, doll.throwT - dt); ra = -2.6 * Math.sin(doll.throwT / 0.3 * Math.PI); }
   doll.arms[0].rotation.x = ra;
   doll.body.rotation.x = lean;
-  doll.head.rotation.x = -lean * 0.5;
+  doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
+  doll.head.rotation.y = wl ? wl.turn : 0;
 }
 
 function stepTrees(dt) {
@@ -3874,7 +3878,7 @@ function stepCamera(dt) {
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
-    wakeK += ((intro.step === 'wake' && upT < 0 ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
+    wakeK += ((intro.step === 'wake' && upT < W.camOutAt ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
     camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK);
     camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK).add(actor.pos);
     camPos.lerp(camFocus.clone().add(camOff), Math.min(1, dt * 5));
@@ -4311,7 +4315,7 @@ function wakeUp() {
   if (intro.step !== 'wake' || upT >= 0) return;
   if (wakeT < C.WAKE_LOCK) return; // still out cold: the first few seconds ignore taps
   log('intro.wake', {});
-  upT = 0; hideHint(); Sfx.pop(2); buzz(8); scareBirds();
+  upT = 0; hideHint(); Sfx.pop(2); buzz(8); // the birds go once your head starts to turn (data/wake.ts)
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
@@ -4409,9 +4413,12 @@ function stepIntro(dt, tt) {
       if (wakeT > Math.max(2.2, C.WAKE_LOCK) && upT < 0 && !wakeHinted) { wakeHinted = true; showHint(touchy ? 'Tap to wake up' : 'Press Space to wake up'); }
     }
     if (upT >= 0) {
-      upT += dt;
-      if (upT > 0.9 && upT - dt <= 0.9) say('Huh? Where am I...?', 2.2);
-      if (upT > 1.9 && upT - dt <= 1.9) { intro.step = 'meet'; meetGuide(); }
+      const was = upT; upT += dt;
+      const at = t => was < t && upT >= t;
+      if (at(W.birdsAt)) scareBirds();
+      W.coughs.forEach(c => { if (at(c)) coughSand(); });
+      if (at(W.sayAt)) say('Huh? Where am I...?', 2.2);
+      if (at(W.doneAt)) { intro.step = 'meet'; meetGuide(); }
     }
   }
   if (intro.step === 'job' && jobFelled && !talkOn() && actor.isl === 0 && actor.mode === 'walk' && !menuOpen && !voyage && !sleepOn() && !koOn() && !swing.on) startReward();
@@ -4771,7 +4778,7 @@ function stepWakeBirds(dt) {
     if (b.flee === null || b.flee < 0) {
       if (b.flee !== null) b.flee = Math.min(0, b.flee + dt); // waiting its turn to go
       // on the ground: a quick peck now and then (at your head, or at the sand)
-      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe
+      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe and turn your head
       // a peck eases down and back up (no snap): PECK_TIME seconds, then a rest until the next one
       const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), dur = C.PECK_TIME * (b.pecker ? 1 : 1.6), at = b.t % every;
       const pk = at < dur ? (1 - Math.cos(at / dur * Math.PI * 2)) / 2 : 0;
@@ -4791,11 +4798,29 @@ function stepWakeBirds(dt) {
 }
 
 // lying facedown, then pushing up onto your feet
-function wakeLean() {
+// Lying facedown (breathing), then getting up after the waking tap: the poses in data/wake.ts, eased between
+// (smoothstep), plus two coughs (a jerk forward, head down) and a shake once you're up.
+const W = data.wake;
+const ease = k => k * k * (3 - 2 * k);
+function wakePose() {
   if (intro.step !== 'wake') return null;
-  if (upT < 0) return { lean: 1.38, arms: -2.9, y: 0.02 * Math.sin(introT * 1.6) };
-  const k = Math.min(1, upT / 0.7), e = 1 - Math.pow(1 - k, 3);
-  return { lean: 1.38 * (1 - e) - 0.12 * Math.sin(k * Math.PI), arms: -2.9 * (1 - e), y: Math.sin(k * Math.PI) * 0.18 };
+  const K = W.keys;
+  if (upT < 0) { const p = K[0]; return { lean: p.lean, y: 0.02 * Math.sin(introT * 1.6) + 0.02, arms: p.arms, legs: p.legs, turn: p.turn, nod: 0, tilt: 0 }; }
+  let i = 0; while (i < K.length - 2 && upT >= K[i + 1].t) i++;
+  const a = K[i], b = K[i + 1], k = ease(Math.max(0, Math.min(1, (upT - a.t) / (b.t - a.t))));
+  const mix = f => a[f] + (b[f] - a[f]) * k;
+  const out = { lean: mix('lean'), y: mix('y') + 0.02 * (1 - Math.min(1, upT / K[1].t)), arms: mix('arms'), legs: mix('legs'), turn: mix('turn'), nod: 0, tilt: 0 };
+  for (const c of W.coughs) { const u = (upT - c) / W.cough.secs; if (u > 0 && u < 1) { const j = Math.sin(u * Math.PI); out.lean += W.cough.lean * j; out.nod += W.cough.head * j; out.y -= 0.02 * j; } }
+  const sh = (upT - W.shake.at) / W.shake.secs; if (sh > 0 && sh < 1) out.tilt = Math.sin(sh * Math.PI * 2 * W.shake.times) * W.shake.tilt * (1 - sh);
+  return out;
+}
+// a little puff of sand from your mouth on each cough
+function coughSand() {
+  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
+  const fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw);
+  for (let i = 0; i < W.cough.sand; i++) spawn('chip', hp.x + fx * 0.25, hp.y - 0.05, hp.z + fz * 0.25, fx * (0.8 + Math.random()) + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, fz * (0.8 + Math.random()) + (Math.random() - 0.5), 0.6, P.sand);
+  spawn('puff', hp.x + fx * 0.3, hp.y, hp.z + fz * 0.3, fx * 0.6, 0.3, fz * 0.6, 0.6);
+  Sfx.huff(1.2); buzz(6);
 }
 function introStart(d) {
   const st = L.introFrom(d);
@@ -4864,7 +4889,7 @@ function frame(now) {
   renderer.render(scene, camera);
   onFrame(now);
 }
-window.__ui = { get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,

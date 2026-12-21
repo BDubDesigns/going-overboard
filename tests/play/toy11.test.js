@@ -69,13 +69,34 @@ g.key('t',true);g.key('t',false);assert(!ui.phoneOpen);
 const at0=A.pos.clone();g.key('d',true);frame(30);g.key('d',false);assert(A.pos.distanceTo(at0)<0.01,'can\'t walk facedown');
 
 frame(Math.max(1,Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-(5+30+30+60+160)));assert(/wake up/.test(doc.getElementById('hint').textContent),'then it tells you how to wake: '+doc.getElementById('hint').textContent);
-// tap anywhere to wake: the birds fly off
-const y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
-frame(30);assert(birds.every((b,i)=>b.flee>0&&b.root.position.y>y0[i]+0.4),'the birds take off');
-frame(30);assert(Math.abs(ui.doll.body.rotation.x)<0.05,'up on your feet');
-assert(ui.camera.position.distanceTo(A.pos)>8,'the camera eases back out as you get up');
-frame(Math.ceil(L.C.BIRD_FLEE/0.016));assert(ui.wakeBirds.length===0&&birds.every(b=>!b.root.parent),'and they are gone');
-frame(Math.max(0,80-Math.ceil(L.C.BIRD_FLEE/0.016)));assert.strictEqual(ui.intro.step,'meet');assert(ui.gd.on&&ui.gd.fly,'your guide flies in');
+// tap anywhere to wake. Dec 20 (Brandon): you get up slowly. The head turns to the camera (the birds startle
+// and fly off part way through), you push up onto hands and knees, cough sand twice, stand and shake it off.
+const W=data.wake,y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
+{ const V=()=>new g.w.THREE.Vector3(),F=['lean','y','arms','legs','turn','nod','tilt'],jump={};F.forEach(f=>jump[f]=0);
+  let prev=null,birdsAt=null,kneel=false,coughed=0,turned=0,lowest=9;
+  for(let i=0;i<Math.ceil(W.doneAt/0.016)+5&&ui.intro.step==='wake';i++){
+    frame();const p=ui.wakePose();if(!p)break;
+    if(prev)F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(p[f]-prev[f]));});prev=p;
+    if(birdsAt===null&&birds[0].flee!==null)birdsAt=ui.upT;
+    turned=Math.min(turned,p.turn);if(p.nod>W.cough.head*0.9)coughed++;
+    { const hand=ui.doll.arms[0].localToWorld(V().set(0,-0.36,0)).y-A.pos.y,head=V();ui.doll.head.getWorldPosition(head);lowest=Math.min(lowest,hand,head.y-A.pos.y-0.2); }
+    if(ui.upT>W.keys[3].t+0.05&&ui.upT<W.coughs[0]){ // on hands and knees: hands and knees down on the sand
+      const hand=ui.doll.arms[0].localToWorld(V().set(0,-0.3,0)).y-A.pos.y,knee=ui.doll.legs[0].localToWorld(V().set(0,-0.3,0)).y-A.pos.y,hip=ui.doll.legs[0].localToWorld(V()).y-A.pos.y;
+      if(hand<0.2&&knee<0.15&&hip>0.3)kneel=true;}
+  }
+  assert(turned<-1,'your head turns to the camera first');
+  assert(birdsAt!==null&&birdsAt>=W.birdsAt-0.02&&birdsAt<W.birdsAt+0.05,'the birds startle part way through the head turn, not on the tap ('+birdsAt+')');
+  assert(birds.every((b,i)=>b.flee!==null),'all of them');
+  assert(lowest>-0.06,'hands and head never sink into the sand ('+lowest.toFixed(2)+')');
+  assert(kneel,'up on hands and knees');assert(coughed>=2,'two coughs');
+  const lim={lean:0.12,y:0.03,arms:0.12,legs:0.12,turn:0.06,nod:0.08,tilt:0.1}; // per 16 ms frame; a cough and the shake are quick on purpose (but eased, never a snap)
+  F.forEach(f=>assert(jump[f]<lim[f],'the '+f+' pose blends without jumping (biggest step '+jump[f].toFixed(3)+')'));
+}
+assert.strictEqual(ui.intro.step,'meet','control comes back once you are up');
+assert(Math.abs(ui.doll.body.rotation.x)<0.01&&Math.abs(ui.doll.body.rotation.z)<0.01&&Math.abs(ui.doll.root.position.y-A.pos.y)<0.01&&ui.doll.legs.every(l=>Math.abs(l.rotation.x)<0.01)&&Math.abs(ui.doll.head.rotation.y)<0.01,'standing upright, right where you lay');
+assert(ui.wakeBirds.length===0&&birds.every(b=>!b.root.parent),'the birds are gone');
+assert(ui.camera.position.distanceTo(A.pos)>8,'the camera has eased back out');
+assert(ui.gd.on&&ui.gd.fly,'your guide flies in');
 for(let i=0;i<300&&!ui.talk;i++)frame();
 assert(ui.talk&&!ui.gd.fly,'they land and start talking');
 const dist=Math.hypot(ui.gd.pos.x-A.pos.x,ui.gd.pos.z-A.pos.z);assert(dist>1.5&&dist<3.8,'they land beside you ('+dist.toFixed(2)+')');

@@ -46,6 +46,15 @@ describe('game data', () => {
     ).toThrow(/no line 99 in reward/);
   });
 
+  it('fails loudly when getting up off the beach does not end standing', () => {
+    const keys = rawGameData.wake.keys.map((k, i, all) =>
+      i === all.length - 1 ? { ...k, lean: 0.3 } : k,
+    );
+    expect(() => parseGameData({ ...rawGameData, wake: { ...rawGameData.wake, keys } })).toThrow(
+      /standing upright/,
+    );
+  });
+
   it('fails loudly when timings disagree across files', () => {
     const bad = {
       ...rawGameData,
