@@ -26,6 +26,7 @@ export const wake: GameDataInput['wake'] = {
   coughs: [2.2, 2.6], // two coughs while on hands and knees
   cough: { secs: 0.28, lean: 0.12, head: 0.35, sand: 6 }, // each cough: a jerk forward and a little puff of sand
   shake: { at: 3.85, secs: 0.55, tilt: 0.16, times: 3 }, // shaking the sand off once you're up
+  edit: { at: 2.1, lift: 0.85, secs: 0.55 }, // a brand new island: lift your face and pick your look
   sayAt: 4.0, // "Huh? Where am I...?"
   doneAt: 4.45, // control comes back and the guide flies in
 };

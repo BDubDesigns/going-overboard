@@ -22,6 +22,7 @@ import { saves } from './saves';
 import type { GameData, GameDataInput } from './schema';
 import { tuning } from './tuning';
 import { tutorial } from './tutorial';
+import { avatar } from './avatar';
 import { wake } from './wake';
 import { parseGameData } from './validate';
 import { ground, heights, maps, unicornNames } from './world';
@@ -42,6 +43,7 @@ export const rawGameData: GameDataInput = {
   timing: { maxStepS: 0.1 },
   tutorial,
   wake,
+  avatar,
   logs,
 };
 

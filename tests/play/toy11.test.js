@@ -73,9 +73,31 @@ frame(Math.max(1,Math.ceil((L.C.WAKE_LOCK+0.1)/0.016)-(5+30+30+60+160)));assert(
 // and fly off part way through), you push up onto hands and knees, cough sand twice, stand and shake it off.
 const W=data.wake,y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEqual(ui.intro.step,'wake');
 { const V=()=>new g.w.THREE.Vector3(),F=['lean','y','arms','legs','turn','nod','tilt'],jump={};F.forEach(f=>jump[f]=0);
-  let prev=null,birdsAt=null,kneel=false,coughed=0,turned=0,lowest=9;
-  for(let i=0;i<Math.ceil(W.doneAt/0.016)+5&&ui.intro.step==='wake';i++){
+  let prev=null,birdsAt=null,kneel=false,coughed=0,turned=0,lowest=9,edited=false;
+  for(let i=0;i<Math.ceil(W.doneAt/0.016)+200&&ui.intro.step==='wake';i++){
     frame();const p=ui.wakePose();if(!p)break;
+    // Dec 21 (Brandon): on hands and knees you lift your face and pick your look; the get-up waits for you
+    if(ui.lookOpen&&!edited){edited=true;
+      const ed=doc.getElementById('looked');
+      assert(!ed.classList.contains('hide')&&Math.abs(ui.upT-W.edit.at)<1e-9&&ui.editHold,'the look editor opens on hands and knees, and the get-up waits');
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(ui.look)),data.avatar.start,'you start with the starting look');
+      assert.deepStrictEqual([...ed.querySelectorAll('.lrow>b')].map(b=>b.textContent),['Skin','Hair','Hair color','Eyes','Nose','Mouth'],'skin, hair, hair color, eyes, nose, mouth');
+      assert.strictEqual(ed.querySelectorAll('.lchip').length,['skins','hairs','hairColors','eyes','noses','mouths'].reduce((n,k)=>n+data.avatar[k].length,0),'a chip for every option');
+      for(let k=0;k<40;k++){frame();const q=ui.wakePose();F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(q[f]-prev[f]));});prev=q;}
+      assert(ui.upT===W.edit.at,'still waiting');
+      { const hp=V(),fq=new g.w.THREE.Quaternion();ui.doll.head.getWorldPosition(hp);ui.doll.head.getWorldQuaternion(fq);const fwd=V().set(0,0,1).applyQuaternion(fq);
+        assert(fwd.y>-0.35,'your face is lifted up off the sand ('+fwd.y.toFixed(2)+')');
+        const toCam=ui.camera.position.clone().sub(hp).normalize();assert(toCam.dot(fwd)>0.8&&ui.camera.position.distanceTo(hp)<2,'the camera is right in front of your face'); }
+      const chip=(k,id)=>ed.querySelector('.lchip[data-k="'+k+'"][data-id="'+id+'"]');
+      chip('hair','pigtails').click();chip('hairColor','pink').click();chip('skin','tan').click();chip('eyes','sparkle').click();chip('nose','button').click();chip('mouth','grin').click();
+      assert.deepStrictEqual(JSON.parse(JSON.stringify(ui.look)),{skin:'tan',hair:'pigtails',hairColor:'pink',eyes:'sparkle',nose:'button',mouth:'grin'},'tapping a chip picks it');
+      assert(chip('hair','pigtails').classList.contains('on')&&!chip('hair','bun').classList.contains('on'),'the picked chip shows as picked');
+      assert.strictEqual(ui.doll.skull.material.color.getHex(),data.avatar.skins.find(o=>o.id==='tan').color,'your skin changes on the spot');
+      assert.strictEqual(ui.doll.faceG.children.length,4,'two eyes, a nose and a mouth on your face');
+      for(let k=0;k<20;k++){frame();const q=ui.wakePose();F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(q[f]-prev[f]));});prev=q;}
+      doc.getElementById('lookok').click();
+      assert(!ui.lookOpen&&ed.classList.contains('hide')&&ui.lookPicked&&!ui.editHold,"That's me! closes it and the get-up carries on");
+      continue;}
     if(prev)F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(p[f]-prev[f]));});prev=p;
     if(birdsAt===null&&birds[0].flee!==null)birdsAt=ui.upT;
     turned=Math.min(turned,p.turn);if(p.nod>W.cough.head*0.9)coughed++;
@@ -93,6 +115,7 @@ const W=data.wake,y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEq
   F.forEach(f=>assert(jump[f]<lim[f],'the '+f+' pose blends without jumping (biggest step '+jump[f].toFixed(3)+')'));
 }
 assert.strictEqual(ui.intro.step,'meet','control comes back once you are up');
+assert.deepStrictEqual(g.snap().look,{skin:'tan',hair:'pigtails',hairColor:'pink',eyes:'sparkle',nose:'button',mouth:'grin'},'your look is saved with the island');
 assert(Math.abs(ui.doll.body.rotation.x)<0.01&&Math.abs(ui.doll.body.rotation.z)<0.01&&Math.abs(ui.doll.root.position.y-A.pos.y)<0.01&&ui.doll.legs.every(l=>Math.abs(l.rotation.x)<0.01)&&Math.abs(ui.doll.head.rotation.y)<0.01,'standing upright, right where you lay');
 assert(ui.wakeBirds.length===0&&birds.every(b=>!b.root.parent),'the birds are gone');
 assert(ui.camera.position.distanceTo(A.pos)>8,'the camera has eased back out');

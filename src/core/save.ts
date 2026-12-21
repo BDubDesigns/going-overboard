@@ -57,6 +57,15 @@ export const saveSchema = z
       dur: z.record(z.string(), z.number().min(0)).default({}),
     }),
     hp: z.number().min(0),
+    /** Your look (src/data/avatar.ts): an id from each list. */
+    look: z.strictObject({
+      skin: z.string(),
+      hair: z.string(),
+      hairColor: z.string(),
+      eyes: z.string(),
+      nose: z.string(),
+      mouth: z.string(),
+    }),
     uni: z.strictObject({ met: z.boolean(), name: z.string() }),
     blooms: z.array(nat),
     placed: z.array(
@@ -136,6 +145,21 @@ export function saveProblems(save: SaveData, data: GameData): string[] {
   }
   if (save.intro && !(save.intro.guide in data.castaways.castaways)) {
     problems.push(`intro.guide: no castaway "${save.intro.guide}"`);
+  }
+  if (save.look) {
+    const a = data.avatar;
+    const has: Record<keyof typeof save.look, readonly { id: string }[]> = {
+      skin: a.skins,
+      hair: a.hairs,
+      hairColor: a.hairColors,
+      eyes: a.eyes,
+      nose: a.noses,
+      mouth: a.mouths,
+    };
+    for (const [k, list] of Object.entries(has)) {
+      const v = save.look[k as keyof typeof save.look];
+      if (!list.some((o) => o.id === v)) problems.push(`look.${k}: no "${v}"`);
+    }
   }
   save.quests?.tasks.forEach((t, i) => {
     if (!data.quests.tasks.some((k) => k.k === t.k))

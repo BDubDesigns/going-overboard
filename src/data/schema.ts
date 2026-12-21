@@ -325,8 +325,37 @@ export const wakeSchema = z.object({
   coughs: z.array(nonNeg),
   cough: z.object({ secs: positive, lean: z.number(), head: z.number(), sand: count }),
   shake: z.object({ at: nonNeg, secs: positive, tilt: nonNeg, times: count }),
+  /** On a brand new island the get-up pauses at `at` (on hands and knees) for you to pick your look: you lift
+   *  your face (`lift`, radians) over `secs`, and lower it again when you're done. */
+  edit: z.object({ at: nonNeg, lift: nonNeg, secs: positive }),
   sayAt: nonNeg,
   doneAt: positive,
+});
+
+/** Your look (src/data/avatar.ts): skin, hair, and face parts drawn as flat stickers from filled shapes. */
+const facePart = z.object({
+  id,
+  name: id,
+  /** Filled shapes on the part's own grid (SVG path: M, L, H, V, C, Z only); colour is a palette name or
+   *  `skinShade`. */
+  shapes: z.array(z.object({ d: z.string().regex(/^[MLHVCZ\d\s.-]+$/), color: id })),
+});
+const swatch = z.object({ id, name: id, color: z.number().int().min(0) });
+const lookPick = z.object({ skin: id, hair: id, hairColor: id, eyes: id, nose: id, mouth: id });
+export const avatarSchema = z.object({
+  unit: positive,
+  at: z.object({
+    eyes: z.object({ x: z.number(), y: z.number() }),
+    nose: z.object({ x: z.number(), y: z.number() }),
+    mouth: z.object({ x: z.number(), y: z.number() }),
+  }),
+  skins: z.array(swatch).min(1),
+  hairColors: z.array(swatch).min(1),
+  hairs: z.array(z.object({ id, name: id })).min(1),
+  eyes: z.array(facePart).min(1),
+  noses: z.array(facePart).min(1),
+  mouths: z.array(facePart).min(1),
+  start: lookPick,
 });
 
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
@@ -369,6 +398,7 @@ export const gameDataShape = z.object({
   timing: timingSchema,
   tutorial: tutorialSchema,
   wake: wakeSchema,
+  avatar: avatarSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
 });

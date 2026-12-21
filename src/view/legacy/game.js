@@ -139,6 +139,70 @@ function clawMitt(size = 0.0046) {
   return g;
 }
 
+/* ---------------- your look: skin, hair, and face stickers (src/data/avatar.ts) ----------------
+   Eyes, nose and mouth are flat stickers on the front of the head, built from the same filled shapes that draw
+   the editor's buttons, so the two always match. Each sticker sits on the head's surface, turned to face out
+   from it. A later sand layer (Brandon's polish idea) can go on top of the face group. */
+const AV = data.avatar, LOOK_LISTS = { skin: AV.skins, hair: AV.hairs, hairColor: AV.hairColors, eyes: AV.eyes, nose: AV.noses, mouth: AV.mouths };
+const lookOpt = (k, id) => LOOK_LISTS[k].find(o => o.id === id) || LOOK_LISTS[k].find(o => o.id === AV.start[k]);
+const shade = c => { const k = new THREE.Color(c); k.multiplyScalar(0.82); return k.getHex(); };
+const partColor = (name, skin) => name === 'skinShade' ? shade(skin) : P[name];
+// one face part as a flat sticker group (mirror: the other eye), the grid's y down flipped to 3D's y up
+function stickerOf(shapes, skin, mirror) {
+  const g = new THREE.Group(), u = AV.unit * (mirror ? -1 : 1);
+  shapes.forEach((sh, i) => {
+    const geo = new THREE.ShapeGeometry(pathShape(sh.d, (x, y) => [x * u, -y * AV.unit]), 6);
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: partColor(sh.color, skin), side: THREE.DoubleSide }));
+    m.position.z = i * 0.0015; m.renderOrder = 2; g.add(m);
+  });
+  return g;
+}
+// the 3D hair, by style
+function hairOf(style, color) {
+  const g = new THREE.Group();
+  const cap = (theta, rot) => { const h = mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * theta), color, { line: 0.04 }); h.rotation.x = rot; h.position.set(0, 0.03, -0.03); g.add(h); return h; };
+  const ball = (r, x, y, z) => { const b = mesh(new THREE.SphereGeometry(r, 16, 12), color, { line: 0.06 }); b.position.set(x, y, z); g.add(b); return b; };
+  if (style === 'short') cap(0.5, -0.3);
+  else if (style === 'bob') { cap(0.55, -0.35); const back = mesh(new THREE.SphereGeometry(0.305, 16, 10, Math.PI * 0.9, Math.PI * 1.2, Math.PI * 0.25, Math.PI * 0.42), color, { line: 0.04 }); back.position.y = 0.01; g.add(back); }
+  else if (style === 'pigtails') { cap(0.55, -0.35); [-1, 1].forEach(sd => { ball(0.1, sd * 0.3, 0.02, -0.08); const tie = mesh(new THREE.TorusGeometry(0.045, 0.016, 6, 10), P.crystal, { cast: false }); tie.rotation.y = Math.PI / 2; tie.position.set(sd * 0.235, 0.04, -0.06); g.add(tie); }); }
+  else { cap(0.55, -0.35); ball(0.11, 0, 0.24, -0.16); } // bun (the old look)
+  return g;
+}
+// put a sticker group onto the head's surface at (x, y) on the face, facing out
+function onFace(g, x, y, r = 0.284) {
+  const n = new THREE.Vector3(x, y, Math.sqrt(Math.max(0, r * r - x * x - y * y))).normalize();
+  g.position.copy(n).multiplyScalar(r); g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); return g;
+}
+function clearGroup(g) { while (g.children.length) { const c = g.children.pop(); c.traverse(o => { if (o.geometry && o.geometry.type !== 'SphereGeometry') o.geometry.dispose(); }); } }
+// dress a doll (yours, or the gallery's) in a look: { skin, hair, hairColor, eyes, nose, mouth } ids
+function dressLook(d, lk) {
+  const skin = lookOpt('skin', lk.skin).color;
+  d.skull.material = M(skin); d.arms.forEach(a => { a.userData.hand.material = M(skin); });
+  clearGroup(d.hairG); d.hairG.add(hairOf(lookOpt('hair', lk.hair).id, lookOpt('hairColor', lk.hairColor).color));
+  clearGroup(d.faceG);
+  const A = AV.at, eyes = lookOpt('eyes', lk.eyes).shapes;
+  d.faceG.add(onFace(stickerOf(eyes, skin, false), -A.eyes.x, A.eyes.y), onFace(stickerOf(eyes, skin, true), A.eyes.x, A.eyes.y));
+  d.faceG.add(onFace(stickerOf(lookOpt('nose', lk.nose).shapes, skin, false), A.nose.x, A.nose.y));
+  d.faceG.add(onFace(stickerOf(lookOpt('mouth', lk.mouth).shapes, skin, false), A.mouth.x, A.mouth.y));
+}
+// a face part (or a pair of eyes) as an SVG, on a little face of the given skin: the editor's buttons
+function partSvg(k, id, skin) {
+  const sk = hex(lookOpt('skin', skin).color), o = lookOpt(k, id), s = k === 'eyes' ? 1 : 1.75; // a nose or mouth alone is drawn bigger
+  const draw = (shapes, x, y, mirror) => `<g transform="translate(${x} ${y}) scale(${(mirror ? -1 : 1) * 1.6 * s} ${1.6 * s})">` + shapes.map(sh => `<path d="${sh.d}" fill="${hex(partColor(sh.color, lookOpt('skin', skin).color))}"/>`).join('') + '</g>';
+  const face = `<circle cx="27" cy="27" r="22" fill="${sk}" stroke="${INK}" stroke-width="3"/>`;
+  if (k === 'eyes') return `<svg viewBox="0 0 54 54" aria-hidden="true">${face}${draw(o.shapes, 18, 27, false)}${draw(o.shapes, 36, 27, true)}</svg>`;
+  return `<svg viewBox="0 0 54 54" aria-hidden="true">${face}${draw(o.shapes, 27, 28, false)}</svg>`;
+}
+// a hair style as a little SVG head, in the hair colour you have
+function hairSvg(id, color, skin) {
+  const hc = hex(lookOpt('hairColor', color).color), sk = hex(lookOpt('skin', skin).color), st = `fill="${hc}" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"`;
+  const cap = `<path d="M8 30 C8 14 18 8 27 8 C36 8 46 14 46 30 C40 22 34 20 27 20 C20 20 14 22 8 30 Z" ${st}/>`;
+  const head = `<circle cx="27" cy="31" r="17" fill="${sk}" stroke="${INK}" stroke-width="2.6"/>`;
+  const extra = { bun: `<circle cx="27" cy="7" r="6.5" ${st}/>`, short: '', bob: `<path d="M8 30 C6 38 8 44 13 46 L15 30 Z M46 30 C48 38 46 44 41 46 L39 30 Z" ${st}/>`,
+    pigtails: `<circle cx="7" cy="26" r="6" ${st}/><circle cx="47" cy="26" r="6" ${st}/>` }[id] || '';
+  return `<svg viewBox="0 0 54 54" aria-hidden="true">${id === 'bob' || id === 'pigtails' ? extra : ''}${head}${cap}${id === 'bun' ? extra : ''}</svg>`;
+}
+
 // Soft light: a round glow that fades smoothly to nothing at its edge, added onto what's behind it (additive),
 // never written to the depth buffer. glowBall is a camera-facing sprite (a halo round a lamp, a horn, a fire);
 // glowPool is the same falloff laid flat on the ground. Both are groups sized `size` across with .material on
@@ -1141,7 +1205,7 @@ function makeDoll() {
   const torso = sphere(0.24, P.shirt, 1, 1.05, 0.82); torso.position.y = 0.56; body.add(torso);
   const arms = [-0.26, 0.26].map(x => {
     const g = limb(0.28, 0.055, P.shirt); g.position.set(x, 0.7, 0);
-    const hand = sphere(0.065, P.skin); hand.position.y = -0.3; g.add(hand);
+    const hand = sphere(0.065, P.skin); hand.position.y = -0.3; g.add(hand); g.userData.hand = hand;
     body.add(g); return g;
   });
   // tools in the right hand (arms[0] is the doll's right, on -x when facing +z)
@@ -1153,12 +1217,10 @@ function makeDoll() {
   const pickHead = inGrip(toolHead('pick'));
   pickHead.visible = false;
   const headG = new THREE.Group(); headG.position.y = 1.0; body.add(headG);
-  headG.add(sphere(0.28, P.skin));
-  const hair = mesh(new THREE.SphereGeometry(0.3, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), P.hair, { line: 0.04 });
-  hair.rotation.x = -0.35; hair.position.set(0, 0.03, -0.03); headG.add(hair);
-  const bun = sphere(0.11, P.hair); bun.position.set(0, 0.24, -0.16); headG.add(bun);
+  const skull = sphere(0.28, P.skin); headG.add(skull);
+  // your look (dressLook): the hair and the face stickers are rebuilt in these groups when you pick
+  const hairG = new THREE.Group(), faceG = new THREE.Group(); headG.add(hairG, faceG);
   [-0.1, 0.1].forEach(x => {
-    const e = mesh(new THREE.SphereGeometry(0.038, 8, 6), P.eye, { cast: false }); e.position.set(x, 0.0, 0.255); e.scale.y = 1.3; headG.add(e);
     const c = mesh(new THREE.SphereGeometry(0.045, 8, 6), P.cheeks, { cast: false }); c.position.set(x * 1.6, -0.08, 0.22); c.scale.set(1, 0.6, 0.4); headG.add(c);
   });
   // the sturdy axe: a bigger stone head with a crystal stud, hidden until you make it
@@ -1174,7 +1236,7 @@ function makeDoll() {
   // they're on, so a helmet nods with the head and a chest plate leans with the body.
   const sock = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const sockets = { head: sock(headG, 0, 0, 0), chest: sock(body, 0, 0.56, 0), back: sock(body, 0, 0.58, 0), handR: sock(arms[0], 0, -0.3, 0), handL: sock(arms[1], 0, -0.3, 0) };
-  return { root, body, legs, arms, grip, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
+  return { root, body, legs, arms, skull, hairG, faceG, grip, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
 }
 /* toy 14: pieces that snap onto sockets, by name (an item's `fit` in the logic script names them). Each builder gets
    `cracked` (worn out armor looks pale with a crack). A piece with no builder shows as a small crate, like items. */
@@ -1692,6 +1754,7 @@ window.addEventListener('keydown', e => {
   Sfx.init();
   if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); closeSheet(); } return; } // typing a name
   const k = e.key.toLowerCase(); keys[k] = true;
+  if (lookOpen) { if ((k === 'enter' || k === 'escape') && !e.repeat) { e.preventDefault(); finishLook(); } return; }
   if (menuOpen && nameOpen) { if ((k === 'enter' || k === ' ' || k === 'escape') && !e.repeat) { e.preventDefault(); closeSheet(); } return; }
   if (!menuOpen && k === 'c' && !e.repeat) callUni();
   if (menuOpen) {
@@ -1728,7 +1791,9 @@ const clock = L.newClock();
 layoutPebble(clock.day);
 let pebbleStale = false;
 const boat = makeBoat();
-const doll = makeDoll(); scene.add(doll.root); actor.rig = doll.root; doll.root.rotation.order = 'YXZ'; // so it can lean with the unicorn
+const look = Object.assign({}, data.avatar.start); // your look (src/data/avatar.ts); the editor is further down
+let lookOpen = false, lookPicked = false, lookFrom = null, wakeLook = false, editHold = false, liftK = 0;
+const doll = makeDoll(); dressLook(doll, look); scene.add(doll.root); actor.rig = doll.root; doll.root.rotation.order = 'YXZ'; // so it can lean with the unicorn
 const swing = L.newSwing();
 let flintOff = false; // tests switch flint off
 let flintDry = 0; // rock hits since the last flint (a flint is sure by C.FLINT_SURE)
@@ -1755,6 +1820,7 @@ function start(d) {
   (d.bar || []).forEach(q => { if (q && q.id && q.n > 0) L.addTo(bar, q.id, q.n | 0); });
   if (d.inv) for (const k in d.inv) if (d.inv[k] > 0) L.addTo(bar, k, d.inv[k] | 0); // saves from before the bar
   if (d.kit) { const k2 = L.kitFrom(d.kit); kit.gear = k2.gear; kit.wear = k2.wear; kit.dur = k2.dur; for (const k in d.kit.bag || {}) L.addTo(bar, k, d.kit.bag[k] | 0); }
+  if (d.look) { setLook(d.look); lookPicked = true; }
   if (d.uni && d.uni.met) { uni.met = true; uni.name = L.cleanName(d.uni.name) || L.NAMES[0]; }
   (d.blooms || []).forEach(i => { const b = blooms[i | 0]; if (b) { b.picked = true; b.grow = 0; } });
   if (d.buffs && +d.buffs.gallop > 0) buffs.gallop = Math.min(C.TEA_MAX, +d.buffs.gallop);
@@ -1792,7 +1858,7 @@ function start(d) {
   else wakeK = 1, camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD).add(actor.pos), camPos.copy(camFocus).add(CAM_WAKE), camLook.copy(camFocus).add(new THREE.Vector3(0, 0.25, 0));
   castStart(d);
   // everything a save holds (src/core/save.ts checks it on the way back in)
-  saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp,
+  saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp, look: lookPicked ? Object.assign({}, look) : undefined,
     uni: { met: uni.met, name: uni.name }, blooms: blooms.map((b, i) => b.picked ? i : -1).filter(i => i >= 0), placed: placed.map(q => ({ id: q.id, isl: q.isl, c: q.c, r: q.r, store: q.store ? L.cloneSlots(q.store) : undefined, cook: q.cook ? L.fireSave(q.cook) : undefined })),
     buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t,
     grown: trees.filter(t => t.extra).map(t => ({ c: t.cell.c, r: t.cell.r, young: !!t.young })),
@@ -2563,6 +2629,7 @@ function closeSheet() {
   menuOpen = false; craftEl.classList.add('hide'); chestEl.classList.add('hide'); cookEl.classList.add('hide'); fireOpen = null; gearEl.classList.add('hide'); pauseEl.classList.add('hide'); paused = false; if (dexOpen) showDex(false);
   if (phoneOpen) { phoneEl.classList.add('hide'); phoneOpen = false; showPhoneDot(); }
   if (nameOpen) finishName();
+  if (lookOpen) finishLook();
   if (chestOpen) { chestOpen = null; Sfx.shut(); }
   gearOpen = false; endDrag(false);
   renderBar();
@@ -3820,6 +3887,8 @@ function poseDoll(dt) {
   doll.body.rotation.x = lean;
   doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
   doll.head.rotation.y = wl ? wl.turn : 0;
+  const wg = doll.head.userData.wiggle || 0; // a shake of the head when you pick a new look
+  if (wg > 0) { doll.head.userData.wiggle = Math.max(0, wg - dt * 2.5); doll.head.rotation.z = Math.sin(wg * 22) * 0.12 * wg; } else doll.head.rotation.z = 0;
 }
 
 function stepTrees(dt) {
@@ -3999,6 +4068,11 @@ function stepCamera(dt) {
     camPos.lerp(voyage.cam.pos, Math.min(1, dt * 2.5)); camLook.lerp(voyage.cam.look, Math.min(1, dt * 2.5));
   } else if (voyage) {
     camPos.copy(boat.g.position).add(CAM_SEA); camLook.copy(boat.g.position);
+  } else if (lookOpen) { // picking your look: in front of your face, with your face in the top half (the editor fills the bottom)
+    const hp = new THREE.Vector3(), q = new THREE.Quaternion(); doll.head.getWorldPosition(hp); doll.head.getWorldQuaternion(q);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q); fwd.y = Math.max(-0.2, fwd.y); fwd.normalize();
+    camPos.lerp(hp.clone().addScaledVector(fwd, C.LOOK_CAM_DIST).add(new THREE.Vector3(0, C.LOOK_CAM_UP, 0)), Math.min(1, dt * 4));
+    camLook.lerp(hp.clone().add(new THREE.Vector3(0, -C.LOOK_CAM_DROP, 0)), Math.min(1, dt * 4));
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
@@ -4458,7 +4532,7 @@ function stepCoach() {
 // bare: a brand new island (no gear saved), where you wash up with nothing at all and your guide gives you your
 // first tool (Brandon, Dec 20). A save that already holds gear keeps it.
 function startWake(bare) {
-  intro.step = 'wake'; wakeT = 0; upT = -1; introT = 0; wakeHinted = false;
+  intro.step = 'wake'; wakeT = 0; upT = -1; introT = 0; wakeHinted = false; wakeLook = !!bare; editHold = false; liftK = 0;
   if (bare) { const k = L.bareKit(); kit.gear.splice(0, kit.gear.length, ...k.gear); kit.wear.length = 0; Object.keys(kit.dur).forEach(id => delete kit.dur[id]); showTool(); }
   makeWakeBirds();
   wakeSpot = wakeSpot || findWakeSpot();
@@ -4576,8 +4650,12 @@ function stepIntro(dt, tt) {
       fadeEl.style.opacity = Math.max(0, 1 - wakeT / 2.2).toFixed(3);
       if (wakeT > Math.max(2.2, C.WAKE_LOCK) && upT < 0 && !wakeHinted) { wakeHinted = true; showHint(touchy ? 'Tap to wake up' : 'Press Space to wake up'); }
     }
-    if (upT >= 0) {
+    liftK = Math.max(0, Math.min(1, liftK + (editHold ? 1 : -1) * dt / W.edit.secs)); // lifting your face to pick your look
+    if (upT >= 0 && (editHold || (liftK > 0 && upT <= W.edit.at))) { /* the get-up waits while you pick your look, and while your face goes back down */ }
+    else if (upT >= 0) {
       const was = upT; upT += dt;
+      // a brand new island: stop on hands and knees, lift your face and pick your look (Brandon, Dec 21)
+      if (wakeLook && was < W.edit.at && upT >= W.edit.at) { upT = W.edit.at; wakeLook = false; editHold = true; openLook('wake'); }
       const at = t => was < t && upT >= t;
       if (at(W.birdsAt)) scareBirds();
       W.coughs.forEach(c => { if (at(c)) coughSand(); });
@@ -4975,6 +5053,7 @@ function wakePose() {
   const mix = f => a[f] + (b[f] - a[f]) * k;
   const out = { lean: mix('lean'), y: mix('y') + 0.02 * (1 - Math.min(1, upT / K[1].t)), arms: mix('arms'), legs: mix('legs'), turn: mix('turn'), nod: 0, tilt: 0 };
   for (const c of W.coughs) { const u = (upT - c) / W.cough.secs; if (u > 0 && u < 1) { const j = Math.sin(u * Math.PI); out.lean += W.cough.lean * j; out.nod += W.cough.head * j; out.y -= 0.02 * j; } }
+  if (liftK > 0) out.nod -= W.edit.lift * ease(liftK); // your face up off the sand while you pick your look
   const sh = (upT - W.shake.at) / W.shake.secs; if (sh > 0 && sh < 1) out.tilt = Math.sin(sh * Math.PI * 2 * W.shake.times) * W.shake.tilt * (1 - sh);
   return out;
 }
@@ -5065,9 +5144,52 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   set crabPause(v) { crabPause = v; }, set crabRand(f) { mobRand.crab = f; }, newDay, layoutPebble,
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
-  mobs, bonkMob, mobOff, holdTool, poseDoll, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
+  mobs, bonkMob, mobOff, holdTool, poseDoll, look, get lookOpen() { return lookOpen; }, get lookPicked() { return lookPicked; }, openLook, finishLook, pickLook, dressLook, makeDoll, get editHold() { return editHold; }, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
   openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
+
+/* ---------------- your look: the editor ----------------
+   On a brand new island it opens as you lift your face from the sand (the get-up waits on hands and knees), and
+   any time from the pause Menu (Your look). Tap a choice and you see it on your face straight away; That's me!
+   carries on. Saved with the island. The options are data (src/data/avatar.ts); the doll wears them (dressLook). */
+const lookEl = $('looked'), LOOK_ROWS = [['skin', 'Skin'], ['hair', 'Hair'], ['hairColor', 'Hair color'], ['eyes', 'Eyes'], ['nose', 'Nose'], ['mouth', 'Mouth']];
+function setLook(lk) { for (const [k] of LOOK_ROWS) look[k] = lookOpt(k, lk && lk[k]).id; dressLook(doll, look); }
+function lookChip(k, o) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'lchip' + (look[k] === o.id ? ' on' : '');
+  b.dataset.k = k; b.dataset.id = o.id; b.setAttribute('aria-label', o.name); b.setAttribute('aria-pressed', look[k] === o.id);
+  if (k === 'skin' || k === 'hairColor') { b.classList.add('sw'); b.style.setProperty('--sw', hex(o.color)); }
+  else b.innerHTML = k === 'hair' ? hairSvg(o.id, look.hairColor, look.skin) : partSvg(k, o.id, look.skin);
+  b.addEventListener('click', () => pickLook(k, o.id));
+  return b;
+}
+function renderLook() {
+  const rows = $('lookrows'); rows.innerHTML = '';
+  LOOK_ROWS.forEach(([k, label]) => {
+    const r = document.createElement('div'); r.className = 'lrow'; r.setAttribute('role', 'group'); r.setAttribute('aria-label', label);
+    const t = document.createElement('b'); t.textContent = label; r.appendChild(t);
+    const list = document.createElement('div'); list.className = 'lchips'; LOOK_LISTS[k].forEach(o => list.appendChild(lookChip(k, o))); r.appendChild(list);
+    rows.appendChild(r);
+  });
+}
+function pickLook(k, id) {
+  if (!lookOpen || !LOOK_LISTS[k] || !LOOK_LISTS[k].some(o => o.id === id)) return;
+  look[k] = id; dressLook(doll, look); renderLook(); Sfx.pop(4); buzz(6); log('look.pick', { k, id });
+  doll.head.userData.wiggle = 1; // a little head shake as the new piece goes on
+}
+function openLook(from) {
+  if (lookOpen) return;
+  lookFrom = from; lookOpen = true; renderLook();
+  if (from === 'menu') openSheet(lookEl); else { lookEl.classList.remove('hide'); hideHint(); }
+  log('look.open', { from });
+}
+function finishLook() {
+  if (!lookOpen) return;
+  lookOpen = false; lookPicked = true; editHold = false; lookEl.classList.add('hide');
+  log('look.done', Object.assign({}, look)); Sfx.ding(); buzz([10, 30, 10]);
+  if (lookFrom === 'menu' && menuOpen) closeSheet();
+}
+$('lookok').addEventListener('click', () => finishLook());
+$('plook').addEventListener('click', () => { Sfx.pop(4); closeSheet(); openLook('menu'); });
 
 /* ---------------- the item gallery (item art pass, Dec 21) ----------------
    Every item's icon big, in solid black (the silhouette test: it has to read as its object with no colour) and
@@ -5088,6 +5210,9 @@ function renderGallery() {
   ids.forEach(id => grid.appendChild(galCell(itemSvg(id), L.ITEMS[id] ? L.nameOf(id) : id, ITEM_SVG[id] ? '' : 'missing')));
   Object.keys(ICONS).forEach(k => btns.appendChild(galCell('<svg viewBox="0 0 54 54" aria-hidden="true">' + ICONS[k] + '</svg>', LABEL[k] || k)));
   GAL_TOOLS.forEach(([, nm]) => { const b = document.createElement('b'); b.textContent = nm; tools.appendChild(b); });
+  const faces = $('galfaces');
+  [['eyes', 'eyes'], ['nose', 'nose'], ['mouth', 'mouth']].forEach(([k]) => LOOK_LISTS[k].forEach(o => faces.appendChild(galCell(partSvg(k, o.id, look.skin), o.name + ' (' + k + ')'))));
+  AV.hairs.forEach(o => faces.appendChild(galCell(hairSvg(o.id, look.hairColor, look.skin), o.name + ' (hair)')));
 }
 function galSetup() {
   if (galR !== null) return !!galR;
