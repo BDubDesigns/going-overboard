@@ -316,17 +316,57 @@ const wakePose = z.object({
   y: nonNeg,
   arms: z.number(),
   legs: z.number(),
+  /** the shins fold back at the knee (0 straight; about 1.5 kneeling, shins flat on the sand) */
+  knees: z.number(),
+  /** the arms swing out sideways (lying there, so a hand isn't in front of your face) */
+  spread: z.number(),
   turn: z.number(),
 });
 export const wakeSchema = z.object({
   keys: z.array(wakePose).min(2),
+  /** Lying there with your head turned: a shake of the head, side to side (radians either way). */
+  headShake: z.object({ at: nonNeg, secs: positive, amp: nonNeg, times: count }),
   birdsAt: nonNeg,
   camOutAt: nonNeg,
   coughs: z.array(nonNeg),
   cough: z.object({ secs: positive, lean: z.number(), head: z.number(), sand: count }),
   shake: z.object({ at: nonNeg, secs: positive, tilt: nonNeg, times: count }),
+  /** On a brand new island the get-up pauses at `at` (on hands and knees) for you to pick your look: you lift
+   *  your face (`lift`, radians) over `secs`, and lower it again when you're done. */
+  edit: z.object({ at: nonNeg, lift: nonNeg, secs: positive }),
   sayAt: nonNeg,
   doneAt: positive,
+});
+
+/** Your look (src/data/avatar.ts): skin, hair, and face parts drawn as flat stickers from filled shapes. */
+const facePart = z.object({
+  id,
+  name: id,
+  /** Filled shapes on the part's own grid (SVG path: M, L, H, V, C, Z only); colour is a palette name or
+   *  `skinShade`. */
+  shapes: z.array(z.object({ d: z.string().regex(/^[MLHVCZ\d\s.-]+$/), color: id })),
+});
+const swatch = z.object({ id, name: id, color: z.number().int().min(0) });
+const lookPick = z.object({ skin: id, hair: id, hairColor: id, eyes: id, nose: id, mouth: id });
+const lookPart = z.enum(['skin', 'hair', 'hairColor', 'eyes', 'nose', 'mouth']);
+export const avatarSchema = z.object({
+  unit: positive,
+  at: z.object({
+    eyes: z.object({ x: z.number(), y: z.number() }),
+    nose: z.object({ x: z.number(), y: z.number() }),
+    mouth: z.object({ x: z.number(), y: z.number() }),
+  }),
+  skins: z.array(swatch).min(1),
+  hairColors: z.array(swatch).min(1),
+  hairs: z.array(z.object({ id, name: id })).min(1),
+  eyes: z.array(facePart).min(1),
+  noses: z.array(facePart).min(1),
+  mouths: z.array(facePart).min(1),
+  start: lookPick,
+  /** The picker's tabs, left to right; each shows one row of choices per part (every part on exactly one tab). */
+  tabs: z
+    .array(z.object({ label: id, parts: z.array(z.object({ part: lookPart, label: id })).min(1) }))
+    .min(1),
 });
 
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
@@ -369,6 +409,7 @@ export const gameDataShape = z.object({
   timing: timingSchema,
   tutorial: tutorialSchema,
   wake: wakeSchema,
+  avatar: avatarSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
 });

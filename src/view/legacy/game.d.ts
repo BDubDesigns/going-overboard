@@ -3,6 +3,7 @@ import type { GameData } from '../../data';
 import type { SaveData } from '../../core/save';
 import type { createCoach } from '../coach';
 import type { createItemCard } from '../itemCard';
+import type { createLookPicker } from '../lookPicker';
 
 /** Where the game keeps its one save. src/main.ts checks a save on the way in. */
 export interface SaveStore {
@@ -23,6 +24,8 @@ export interface GameDeps {
   /** The tutorial pointer and the New item card (src/view), passed in so the toy's view can use them. */
   createCoach: typeof createCoach;
   createItemCard: typeof createItemCard;
+  /** The look picker (src/view/lookPicker.ts). */
+  createLookPicker: typeof createLookPicker;
 }
 
 /** Starts the toy's view (Three.js scene, HUD and loop). It reads the page's markup by id. */

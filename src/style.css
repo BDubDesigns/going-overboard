@@ -398,7 +398,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #gallery header{display:flex;align-items:center;justify-content:space-between}
 #gallery h3{margin:18px 4px 8px;font-size:17px}
 .galnote{margin:4px 4px 12px;font-size:14px;line-height:1.3}
-#galgrid,#galbtns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+#galgrid,#galbtns,#galfaces{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
 .galcell{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;background:#fff;border:2.5px solid var(--ink);border-radius:14px 12px 15px 13px/12px 15px 13px 14px;padding:6px}
 .galcell b{grid-column:1/3;font-size:13px;font-weight:600}
 .galcell.missing{background:var(--pink)}
@@ -410,3 +410,21 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #galtools{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;font-size:13px;margin-top:4px}
 #gallery h2{margin:0;font-size:22px;font-weight:700}
 #gallery .x{width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:var(--pink);box-shadow:0 3px 0 var(--ink);font:700 22px Fredoka,system-ui,sans-serif;color:var(--ink);cursor:pointer;padding:0;line-height:1}
+/* your look (the editor): a row per part, big round-cornered chips, the face shows above */
+#looked{padding:10px 10px 12px}
+.lpick{display:flex;flex-direction:column;gap:8px}
+.lp-tabs{display:flex;gap:5px}
+.lp-tab{flex:1 1 0;min-height:40px;padding:4px 2px;border:2.5px solid var(--ink);border-radius:14px 12px 15px 13px/12px 15px 13px 14px;background:#fff;color:var(--ink);font:600 15px Fredoka,system-ui,sans-serif;box-shadow:0 3px 0 var(--ink);cursor:pointer}
+.lp-tab.on{background:var(--butter);transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.lp-rows{display:flex;flex-direction:column;gap:7px}
+.lp-row{display:flex;gap:6px;justify-content:center;padding:3px 2px}
+.lp-row .lchip{flex:1 1 0;width:auto;max-width:54px;height:auto;aspect-ratio:1}
+.lp-done{display:block;width:100%;border:3px solid var(--ink);border-radius:18px 15px 19px 16px/16px 19px 15px 18px;background:var(--accent);color:#fff;font:700 18px Fredoka,system-ui,sans-serif;box-shadow:0 4px 0 var(--ink);padding:7px;cursor:pointer}
+.lp-done:active{transform:translateY(2px);box-shadow:0 2px 0 var(--ink)}
+.lchip{flex:none;width:46px;height:46px;padding:2px;border:2.5px solid var(--ink);border-radius:14px 12px 15px 13px/12px 15px 13px 14px;background:#fff;cursor:pointer;box-shadow:0 3px 0 var(--ink)}
+.lchip svg{width:100%;height:100%;display:block}
+.lchip.sw{border-radius:50% 46% 52% 48%/48% 52% 47% 53%;background:var(--sw)}
+.lchip.on{outline:3.5px solid #3ddc84;outline-offset:2px}
+.lchip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+#lookok{margin-top:8px}
+#hint:empty{display:none}

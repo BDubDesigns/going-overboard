@@ -83,12 +83,52 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['wake', 'keys', i, 't'], 'keys start at 0 and go forward in time');
   });
   const end = wake.keys[wake.keys.length - 1];
-  if (end && (end.lean !== 0 || end.y !== 0 || end.arms !== 0 || end.legs !== 0 || end.turn !== 0))
+  if (
+    end &&
+    (end.lean !== 0 ||
+      end.y !== 0 ||
+      end.arms !== 0 ||
+      end.legs !== 0 ||
+      end.knees !== 0 ||
+      end.spread !== 0 ||
+      end.turn !== 0)
+  )
     issue(['wake', 'keys'], 'the last pose is standing upright (all zeros)');
   if (end && end.t > wake.doneAt)
     issue(['wake', 'doneAt'], 'control comes back after the last pose');
   if (wake.shake.at + wake.shake.secs > wake.doneAt)
     issue(['wake', 'shake'], 'the shake ends before control comes back');
+
+  if (end && wake.edit.at >= end.t)
+    issue(['wake', 'edit', 'at'], 'you pick your look before you stand up');
+
+  // Your look: the starting look names real options, ids are unique, and shapes use palette colours.
+  const { avatar } = data;
+  const lists = {
+    skin: avatar.skins,
+    hair: avatar.hairs,
+    hairColor: avatar.hairColors,
+    eyes: avatar.eyes,
+    nose: avatar.noses,
+    mouth: avatar.mouths,
+  } as const;
+  for (const [k, list] of Object.entries(lists)) {
+    const ids = list.map((o) => o.id);
+    if (new Set(ids).size !== ids.length) issue(['avatar', k], 'ids repeat');
+    if (!ids.includes(avatar.start[k as keyof typeof lists]))
+      issue(['avatar', 'start', k], `no ${k} "${avatar.start[k as keyof typeof lists]}"`);
+  }
+  const onTabs = avatar.tabs.flatMap((t) => t.parts.map((r) => r.part));
+  for (const k of Object.keys(lists))
+    if (onTabs.filter((p) => p === k).length !== 1)
+      issue(['avatar', 'tabs'], `${k} has to be on exactly one tab`);
+  for (const part of ['eyes', 'noses', 'mouths'] as const)
+    avatar[part].forEach((o, i) => {
+      o.shapes.forEach((sh, j) => {
+        if (sh.color !== 'skinShade' && !(sh.color in data.look.palette))
+          issue(['avatar', part, i, 'shapes', j, 'color'], `no palette colour "${sh.color}"`);
+      });
+    });
 
   // Castaways: exactly one guide comes first; gaits, quest gifts and crossovers are real.
   const { castaways, gaits } = data.castaways;

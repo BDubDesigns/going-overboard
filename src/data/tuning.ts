@@ -113,6 +113,11 @@ export const tuning = {
   TOOL_TILT_EASE: 14, // how fast it moves between the two (higher is quicker)
   DOUBLE_TAP: 0.4, // seconds after a tap puts a tool on when a second tap on the same slot is part of a double-tap
   WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
+  LOOK_FACE: 0.8, // picking your look: the size of the head (with hair) the camera frames, in metres
+  LOOK_FILL: 0.85, // and how much of the screen above the picker it fills (so the whole face, mouth too, shows)
+  LOOK_CAM_UP: 0.05, // standing (from the Menu): how far it looks down at you (a slope: up per metre across)
+  LOOK_CAM_ABOVE: 0.45, // lying on the sand: how far above your face it comes in from (a slope)
+  LOOK_CAM_ROLL: 0.6, // and how far it rolls with your head (0 level, 1 your face upright)
   // The seeds the day's picks hash from (the same game day always gives the same island). Changing one
   // reshuffles every island's daily layout, so they live here, not in code.
   ROCK_SEED: [7919, 13] as [number, number],

@@ -44,6 +44,7 @@
 <div id="pause" class="sheet hide" data-ui role="dialog" aria-label="Paused"><header><h2 id="ptitle">Paused</h2><button class="x" id="pausex" aria-label="Close">&times;</button></header>
 <div id="pmain"><button class="prow" id="psound" role="switch" aria-checked="true"><span>Sound<small>Chops, clinks and neighs</small></span><span class="tog on" id="ptog"></span></button>
 <button class="prow" id="pdex"><span>Bestiary<small id="pdexs">Creatures you meet go here</small></span><i id="pdexn" class="nb hide">New</i></button>
+<button class="prow" id="plook"><span>Your look<small>Skin, hair, eyes, nose and mouth</small></span></button>
 <button class="prow" id="ptips"><span>Show tips again<small>The little how-to bubbles come back once each</small></span></button>
 <button class="prow" id="pnew"><span>Start over<small>A brand new island, from the very start</small></span></button>
 <button class="big" id="pgo">Keep playing</button></div>
@@ -57,7 +58,7 @@
 <div id="gear" class="sheet hide" data-ui role="dialog" aria-label="Gear"><header><h2>Gear</h2><button class="x" id="gearx" aria-label="Close">&times;</button></header><div class="gearrow" id="gslots"></div><div class="lab">Your bar &middot; tap a tool to put it on, or hold it and drag it up</div><div class="grid mine" id="gbar"></div><div class="foot" id="gearfoot"></div></div>
 <button id="callb" class="hide" data-ui aria-label="Call your unicorn"><svg id="cico" viewBox="0 0 54 54" aria-hidden="true"></svg><span>Call</span></button>
 <div id="namer" class="sheet hide" data-ui role="dialog" aria-label="Name your unicorn"><header><h2><svg id="nmico" viewBox="0 0 54 54" aria-hidden="true"></svg>A unicorn came to say hi!</h2></header><div class="lab">What will you call your unicorn? Pick one or type your own</div><input id="nmin" type="text" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Type a name" aria-label="Your unicorn's name"><div class="chips" id="nmchips"></div><button id="nmok">That's it!</button></div>
-<div id="hint" data-ui></div>
+<div id="hint" class="off" data-ui></div>
 <div id="pips" aria-hidden="true"></div>
 <div id="say" aria-live="polite"></div>
 <div id="bogsay" aria-live="polite"></div>
@@ -66,7 +67,8 @@
 <div id="hurt"></div>
 <div id="drag"></div>
 <div id="fade"></div>
-<div id="gallery" class="hide" data-ui role="dialog" aria-label="Item gallery"><header><h2>Item gallery</h2><button class="x" id="galx" aria-label="Close">&times;</button></header><p class="galnote">Each item big, in solid black (it should still read as what it is) and at quick bar size. Then the tools as you hold them, and the action buttons.</p><div id="galgrid"></div><h3>In your hand</h3><canvas id="galcv" aria-label="The tools, turning slowly"></canvas><div id="galtools"></div><h3>Buttons</h3><div id="galbtns"></div></div>
+<div id="looked" class="sheet hide" data-ui role="dialog" aria-label="Your look"><div id="lookpick"></div></div>
+<div id="gallery" class="hide" data-ui role="dialog" aria-label="Item gallery"><header><h2>Item gallery</h2><button class="x" id="galx" aria-label="Close">&times;</button></header><p class="galnote">Each item big, in solid black (it should still read as what it is) and at quick bar size. Then the tools as you hold them, and the action buttons.</p><div id="galgrid"></div><h3>In your hand</h3><canvas id="galcv" aria-label="The tools, turning slowly"></canvas><div id="galtools"></div><h3>Faces and hair</h3><div id="galfaces"></div><h3>Buttons</h3><div id="galbtns"></div></div>
 <div id="voy"></div>
 <div id="err"></div>
     <script type="module" src="/src/main.ts"></script>

@@ -17,6 +17,19 @@ describe('the save', () => {
     if (read.kind === 'ok') expect(read.save).toMatchObject(save);
   });
 
+  it('keeps your look', () => {
+    const look = {
+      skin: 'deep',
+      hair: 'bob',
+      hairColor: 'lilac',
+      eyes: 'lashes',
+      nose: 'round',
+      mouth: 'cat',
+    };
+    const read = readSave(saveText({ look }), data);
+    expect(read.kind === 'ok' && read.save.look).toEqual(look);
+  });
+
   it('fills a missing field the way the toy did', () => {
     const read = readSave(JSON.stringify({ kit: { gear: [{ id: 'axe', n: 1 }] } }), data);
     expect(read.kind === 'ok' && read.save.kit).toEqual({
@@ -34,6 +47,10 @@ describe('the save', () => {
     ['an unknown item', JSON.stringify({ bar: [{ id: 'plank', n: 1 }] })],
     ['an unknown castaway', JSON.stringify({ cast: { nobody: { at: 'home', fs: 1 } } })],
     ['an unknown creature', JSON.stringify({ dex: { yeti: { met: 1, bonked: 0, seen: false } } })],
+    [
+      'a look with an unknown part',
+      JSON.stringify({ look: { ...data.avatar.start, eyes: 'laser' } }),
+    ],
   ])('discards %s, saying why', (_what, text) => {
     const read = readSave(text, data);
     expect(read.kind).toBe('discarded');

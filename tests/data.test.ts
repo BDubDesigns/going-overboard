@@ -65,6 +65,19 @@ describe('game data', () => {
     );
   });
 
+  it('fails loudly when the starting look or a face part names something missing', () => {
+    const a = rawGameData.avatar;
+    expect(() =>
+      parseGameData({ ...rawGameData, avatar: { ...a, start: { ...a.start, hair: 'mohawk' } } }),
+    ).toThrow(/no hair "mohawk"/);
+    const eyes = a.eyes.map((e, i) =>
+      i === 0 ? { ...e, shapes: [{ d: 'M0 0 L1 1 Z', color: 'plaid' }] } : e,
+    );
+    expect(() => parseGameData({ ...rawGameData, avatar: { ...a, eyes } })).toThrow(
+      /no palette colour "plaid"/,
+    );
+  });
+
   it('fails loudly when timings disagree across files', () => {
     const bad = {
       ...rawGameData,
