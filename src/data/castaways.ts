@@ -63,6 +63,23 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
       hello: { line: 3, item: 'axe', to: 'bar' },
       reward: { line: 2, item: 'pick', to: 'gear' },
     },
+    /** The pointer lands on what he's talking about while he says it (Brandon, Dec 21): the quick bar on
+        "See the row of boxes", the Gear button on "Tap Gear, up top". */
+    points: {
+      hello: [
+        { line: 4, step: 'quickBar' },
+        { line: 5, step: 'gearButton' },
+      ],
+    },
+    /** A hand-over that won't fit waits, and he says this until you've made room (Brandon, Dec 21). */
+    full: [
+      "Your pockets are bursting. I'm not handing you anything until you make room. I've seen what happens. Pool noodles everywhere.",
+    ],
+    /** The crabs come out of the surf once the opening's done. */
+    crabs: [
+      'Oh. The Clackers are back. They hide in the surf whenever anybody yells about a ship.',
+      'They pinch, so bonk them first. They drop shells, meat and the odd claw. Nothing personal. They just really love their beach.',
+    ],
     idle: [
       'Breaking news: still on an island. More at sunrise.',
       "I'm keeping a list of everything that went wrong on that cruise. It's on its fourth log.",

@@ -166,6 +166,9 @@ const creatureSchema = z.object({
     awayAlways: z.boolean(),
     jitter: nonNeg,
     pop: z.enum(['grow', 'puff']),
+    /** 'surf': none come out until the opening is done (axe on, first tree down, phone in hand); then the
+     * first few scuttle up out of the sea near you and the guide says his `crabs` lines (Brandon, Dec 21). */
+    afterIntro: z.enum(['surf']).optional(),
   }),
   drops: z.array(
     z.object({
@@ -234,6 +237,18 @@ const castawaySchema = z.object({
       reward: z.object({ line: count, item: id, to: z.enum(['bar', 'gear']) }).optional(),
     })
     .optional(),
+  /** The tutorial pointer while a line is up: on line `line` of `hello` or `reward`, show tutorial step
+   * `step` (src/data/tutorial.ts), so the pointer lands on the thing the line is talking about. */
+  points: z
+    .object({
+      hello: z.array(z.object({ line: count, step: id })).optional(),
+      reward: z.array(z.object({ line: count, step: id })).optional(),
+    })
+    .optional(),
+  /** What they say when a hand-over won't fit in your bar: the hand-over waits until you make room. */
+  full: lines.optional(),
+  /** The guide's lines when the crabs first come out of the surf, at the end of the opening. */
+  crabs: lines.optional(),
   /** The guide's lines once you've put on the tool he gave you to your bar (the opening's gear step). */
   geared: lines.optional(),
   idle: lines,
@@ -319,7 +334,16 @@ export const wakeSchema = z.object({
 export const tutorialSchema = z.object({
   card: z.object({ title: id, ok: id }),
   phone: z.object({ name: id, about: z.string() }),
-  steps: z.record(id, z.object({ target: id, text: z.string() })),
+  steps: z.record(
+    id,
+    z.object({
+      target: id,
+      text: z.string(),
+      /** Where the tip sits: straight above or below the target (default), or off to one side so the arrow
+       * comes in at a slant and misses a label right above the target. */
+      from: z.enum(['straight', 'right', 'left']).optional(),
+    }),
+  ),
 });
 
 export const viewSchema = z.object({

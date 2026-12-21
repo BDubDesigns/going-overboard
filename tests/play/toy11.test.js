@@ -117,28 +117,57 @@ assert(!L.equipped(ui.kit,'axe'),'no axe yet');
 g.key('d',true);frame(20);g.key('d',false);const at1=A.pos.clone();frame(5);g.key('d',true);frame(20);g.key('d',false);assert(A.pos.distanceTo(at1)<0.01,'you stay put while they talk');
 // tap through to his fourth line: once it has typed out he tosses you the fire axe, and the New item card shows it
 for(let i=0;i<20&&ui.talk&&ui.talk.i<3;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert.strictEqual(ui.talk.i,3);ui.nextTalk();frame(2);
+assert.strictEqual(ui.talk.i,3);
+// pockets full: he won't hand anything over until you make room (Brandon, Dec 21)
+{ for(let k=0;k<ui.bar.length;k++)ui.bar[k]={id:'stone',n:L.capOf('stone')};ui.renderBar();
+  ui.nextTalk();frame(3);
+  assert(ui.talk.full&&ui.handOvers.length===0&&tx()===L.GUIDES.owliver.full[0]&&!L.countOf(ui.bar,'axe'),'a full bar: no hand-over, and he says why');
+  assert(ui.coach.on&&ui.coach.target===doc.getElementById('bar')&&doc.querySelector('.coach-tip').textContent===data.tutorial.steps.makeRoom.text,'the pointer shows you how to make room');
+  ui.nextTalk();ui.nextTalk();frame(3);assert(ui.talk.i===3&&ui.talk.full&&tx()===L.GUIDES.owliver.full[0],'taps don\'t move him on');
+  ui.bar[2]=null;ui.renderBar();frame(2);
+  assert(!ui.talk.full&&ui.handOvers.length===1&&ui.talk.wait,'room made: he tosses it over');
+  for(let k=0;k<ui.bar.length;k++)ui.bar[k]=null;ui.renderBar(); }
 assert(ui.handOvers.length===1&&ui.talk.wait,'he tosses it over, and the talk waits');
 ui.nextTalk();ui.nextTalk();assert.strictEqual(ui.talk.i,3,'taps can\'t skip the hand-over');
 frame(Math.ceil(L.C.HAND_TIME/0.016)+2);assert(ui.handOvers.length===0&&ui.card.on,'it lands, and the card shows');
 { const cw=doc.querySelector('.icard-wrap');assert(!cw.classList.contains('hide')&&/New item/.test(cw.textContent)&&/Fire axe/.test(cw.textContent)&&/emergency/.test(cw.textContent)&&cw.querySelector('.icard-pic svg'),'New item: the fire axe, its picture and a line about it');
   assert.strictEqual(L.countOf(ui.bar,'axe'),1,'it went into your quick bar');assert(!L.equipped(ui.kit,'axe'),'not on yet');
   g.key(' ',true);g.key(' ',false);frame(2);assert(!ui.card.on&&cw.classList.contains('hide')&&ui.talk.i===4,'closing the card carries the talk on'); }
-// the quick bar, then Gear; he stops talking and the pointer takes over
-for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert(!ui.talk&&ui.intro.step==='gear','the gear step');
-frame(3);
+// the quick bar, then Gear: the pointer lands on each one while he's talking about it (Brandon, Dec 21)
 const coachEl=()=>doc.querySelector('.coach'),ring=()=>doc.querySelector('.coach-ring'),tipBox=()=>doc.querySelector('.coach-tip');
-assert(ui.coachStep==='gearButton'&&ui.coach.on&&ui.coach.target===doc.getElementById('gearb')&&!coachEl().classList.contains('hide'),'the pointer is on the Gear button');
-assert.strictEqual(tipBox().textContent,data.tutorial.steps.gearButton.text,'with its tip');
+frame(3);
+assert(ui.talk&&ui.talk.i===4&&/row of boxes/.test(ui.talk.lines[4]),'his quick bar line');
+assert(ui.coach.on&&ui.coach.target===doc.getElementById('bar')&&!coachEl().classList.contains('hide'),'the pointer is on the whole quick bar while he says it');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.quickBar.text,'with its tip');
 assert(doc.querySelector('.coach-arrow .line').getAttribute('d').startsWith('M'),'and an arrow');
-// tap Gear: the pointer moves to the Axe slot
+assert(!talkEl.classList.contains('hide'),'his bubble stays up');
+// Gear waits while he's on another line
+doc.getElementById('gearb').dispatchEvent(new g.w.MouseEvent('pointerdown',{bubbles:true}));frame(2);
+assert(!ui.gearOpen&&ui.talk&&ui.talk.i===4,'tapping Gear on the quick bar line does nothing yet');
+ui.nextTalk();ui.nextTalk();frame(3);
+assert(ui.talk&&ui.talk.i===5&&/Tap Gear/.test(ui.talk.lines[5]),'his Gear line');
+assert(ui.coach.on&&ui.coach.target===doc.getElementById('gearb'),'the pointer moves to Gear as soon as he mentions it');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.gearButton.text);
+// tap Gear while he says it: that's the answer, so the talk ends and Gear opens on the axe in your bar
 doc.getElementById('gearb').dispatchEvent(new g.w.MouseEvent('pointerdown',{bubbles:true}));frame(3);
-assert(ui.coachStep==='equipAxe'&&ui.coach.target===doc.querySelectorAll('#gslots .slot')[L.gearIndex('axe')],'on the Gear page it points at the Axe slot');
-assert.strictEqual(tipBox().textContent,data.tutorial.steps.equipAxe.text);
-// drag it in (tapping it works too): it goes on, the pointer goes, the page closes and he explains tool buttons
-{ const k=ui.bar.findIndex(q=>q&&q.id==='axe');doc.querySelectorAll('#gbar .slot')[k].click(); }
-frame(3);assert(L.equipped(ui.kit,'axe')==='axe'&&!ui.coach.on&&coachEl().classList.contains('hide'),'the axe is on, and the pointer is gone');
+assert(!ui.talk&&ui.intro.step==='gear'&&ui.gearOpen,'the talk ends and Gear opens');
+const homeCrabs=()=>ui.crabs.filter(c=>c.isl===0);
+assert(homeCrabs().length&&homeCrabs().every(c=>!c.on&&!c.root.visible),'no crabs out yet: they wait in the surf until the opening is done');
+const axeK=ui.bar.findIndex(q=>q&&q.id==='axe'),gbarSlot=()=>doc.querySelectorAll('#gbar .slot')[axeK];
+assert(ui.coachStep==='pickAxe'&&ui.coach.target===gbarSlot(),'on the Gear page it points at the axe in your bar first');
+assert.strictEqual(tipBox().textContent,data.tutorial.steps.pickAxe.text);
+assert(/tap a tool to put it on, or hold it and drag it up/.test(doc.querySelector('#gear .lab').textContent),'the page says the same as the tip');
+// lift it: the pointer moves to the Axe slot; let go somewhere else and it's back on the axe
+const pev=(el,type,x,y)=>{const e=new g.w.Event(type,{bubbles:true,cancelable:true});Object.assign(e,{clientX:x,clientY:y,pointerId:21,pointerType:'touch'});el.dispatchEvent(e);};
+{ pev(gbarSlot(),'pointerdown',100,700);ui.liftDrag();frame(2);
+  assert(ui.drag&&ui.drag.on&&ui.coachStep==='dropAxe'&&ui.coach.target===doc.querySelectorAll('#gslots .slot')[L.gearIndex('axe')],'once you lift it, it points at the Axe slot');
+  assert.strictEqual(tipBox().textContent,data.tutorial.steps.dropAxe.text);
+  pev(g.w,'pointerup',100,700);frame(2);
+  assert(!L.equipped(ui.kit,'axe')&&ui.coachStep==='pickAxe'&&ui.coach.target===gbarSlot(),'dropped nowhere: back to the axe'); }
+// double-tap it: the first tap puts it on, the second can't take it back off (wait out the after-drag guard first)
+{ const until=Date.now()+500;while(Date.now()<until){/* the tap after a drag isn't a tap */} }
+gbarSlot().click();gbarSlot().click();
+frame(3);assert(L.equipped(ui.kit,'axe')==='axe'&&!ui.coach.on&&coachEl().classList.contains('hide'),'a double-tap puts the axe on, and the pointer is gone');
 frame(Math.ceil(L.C.GEARED_WAIT/0.016)+4);
 for(let i=0;i<300&&!ui.talk;i++)frame();
 assert(ui.talk&&ui.talk.lines[1]===L.GUIDES.owliver.geared[1]&&/pops up by itself/.test(ui.talk.lines[1]),'he explains that tools come out on their own');
@@ -173,7 +202,16 @@ assert(ui.card.on&&/Phone/.test(doc.querySelector('.icard-wrap').textContent),'w
 assert(!L.equipped(ui.kit,'pick'),'no ice pick yet');ui.card.close();frame(2);assert.strictEqual(ui.talk.i,2,'closing it moves the talk on');
 ui.nextTalk();frame(HF);assert(ui.card.on&&/Ice pick/.test(doc.querySelector('.icard-wrap').textContent),'the ice pick, with its own card');assert.strictEqual(L.equipped(ui.kit,'pick'),'pick','straight on');ui.card.close();frame(2);
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
-assert.strictEqual(ui.intro.step,'done');assert(/Phone/.test(doc.getElementById('hint').textContent),'a word about the phone');
+assert.strictEqual(ui.intro.step,'done');
+// the crabs come up out of the surf, one after another, then he has a word about them
+{ const surf=homeCrabs().filter(c=>c.surf);assert(surf.length>=1,'crabs come out of the surf ('+surf.length+')');
+  const c0=surf[0];frame(2);assert(c0.root.visible&&!L.groundAt(hg,c0.surf.fx,c0.surf.fz),'the first starts out in the sea');
+  assert(c0.root.position.y<(L.heightAt(hg,c0.surf.tx,c0.surf.tz)||0.5),'still coming up out of the water');
+  for(let i=0;i<400&&!ui.talk;i++)frame();
+  assert(homeCrabs().every(c=>!c.surf)&&surf.every(c=>c.on&&c.root.visible&&L.groundAt(hg,c.x,c.z)),'all up the beach');
+  assert(ui.talk&&ui.talk.lines[0]===L.GUIDES.owliver.crabs[0],'he says a word about the Clackers');
+  for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();} }
+frame(3);assert(/Phone/.test(doc.getElementById('hint').textContent),'a word about the phone');
 for(let i=0;i<300&&ui.gd.fly;i++)frame();
 const s=hg.marks['@'][0],sp=L.center(hg,s.c,s.r);assert(Math.hypot(ui.gd.pos.x-sp.x,ui.gd.pos.z-sp.z)<7,'they settle by the workbench');
 ui.openPhone();assert(ui.phoneOpen,'the phone opens now');ui.closeSheet();frame(2);
@@ -209,5 +247,11 @@ const g5=boot({intro:{step:'reward',guide:'owliver'}});for(let i=0;i<300&&!g5.ui
   for(let i=0;i<6;i++){const q=[[3,1],[-3,1],[1,3],[-1,-3],[3,-1],[-3,-1]][i];if(L.walkTile(hg3,k.c+q[0],k.r+q[1])&&!u.placed.some(p=>p.c===k.c+q[0]&&p.r===k.r+q[1]))u.placeItem('lamp',0,k.c+q[0],k.r+q[1],false);}
   g3.frame(3);assert(u.PLIGHTS.filter(l=>l.intensity>0).length<=4&&lights()===4,'more lamps than lights: the nearest get them');
 }
+// a double-tap on a tool in your bar puts it on once: the second tap can't swap the old one straight back
+{ const u=g3.ui;u.kit.gear[L.gearIndex('axe')]={id:'axe',n:1};const k=u.bar.findIndex(q=>!q);u.bar[k]={id:'axe2',n:1};
+  assert.strictEqual(u.equipFromBar(k),'ok');assert(L.equipped(u.kit,'axe')==='axe2'&&u.bar[k].id==='axe','the first tap swaps the sturdy axe on');
+  assert.strictEqual(u.equipFromBar(k),'same');assert(L.equipped(u.kit,'axe')==='axe2','the second tap of a double-tap leaves it on');
+  const until=Date.now()+L.C.DOUBLE_TAP*1000+60;while(Date.now()<until){/* wait out the double-tap */}
+  assert.strictEqual(u.equipFromBar(k),'ok');assert(L.equipped(u.kit,'axe')==='axe','a tap a moment later swaps it back'); }
 assert.strictEqual(g.errs.length+g2.errs.length+g3.errs.length+g4.errs.length+g5.errs.length,0,'no errors: '+[g,g2,g3,g4,g5].flatMap(x=>x.errs).join(' | '));
 }, 180_000);

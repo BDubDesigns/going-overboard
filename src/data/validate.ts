@@ -114,6 +114,20 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       if (!items[g.item]?.gear)
         issue(['castaways', 'castaways', id, 'gives', part, 'item'], `"${g.item}" isn't gear`);
     }
+    for (const part of ['hello', 'reward'] as const) {
+      for (const [k, pt] of (c.points?.[part] ?? []).entries()) {
+        if (pt.line >= (c[part]?.length ?? 0))
+          issue(
+            ['castaways', 'castaways', id, 'points', part, k, 'line'],
+            `no line ${pt.line} in ${part}`,
+          );
+        if (!data.tutorial.steps[pt.step])
+          issue(
+            ['castaways', 'castaways', id, 'points', part, k, 'step'],
+            `no tutorial step "${pt.step}"`,
+          );
+      }
+    }
     if (!c.first && (!c.friend || !c.quests || !c.ask || !c.thanks))
       issue(
         ['castaways', 'castaways', id],

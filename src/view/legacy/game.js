@@ -808,13 +808,15 @@ function mobWant(def) { return mobOff[def.kind] ? 0 : L.mobCount(def, clock.day,
 const bogWant = () => mobWant(L.CREATURES.bog);
 function stepMobs(dt, tt) {
   const nk = 1 - skyNow.day;
+  if (surfThen && !mobs.some(m => m.surf)) { const f = surfThen; surfThen = null; f(); }
   L.CREATURE_IDS.forEach(id => {
     const def = L.CREATURES[id], br = BRAIN[def.brain], want = mobWant(def);
     MOB_LIST[def.kind].forEach((m, i) => {
       const here = actor.isl === m.isl && !voyage;
       m.sayT = Math.max(0, m.sayT - dt);
       if (m.s.hp <= 0) { if (L.tickMobBack(def, m.s, dt)) m.on = false; return; } // beaten: a new one turns up a while later
-      if (mobOff[def.kind]) { m.root.visible = false; m.on = false; return; }
+      if (mobOff[def.kind] || heldBack(def)) { m.root.visible = false; m.on = false; m.surf = null; return; }
+      if (m.surf) { stepSurf(m, dt); return; }
       if (!m.on) { // not out yet: come out when the day (or the night) wants one more, away from you
         if (i < want) { const k = mobSpot(m, here || def.spawn.awayAlways ? actor.pos : null); if (k) putMob(m, k, def.spawn.pop === 'grow' || here); }
         return;
@@ -829,6 +831,42 @@ function stepMobs(dt, tt) {
         && Math.hypot(actor.pos.x - m.x, actor.pos.z - m.z) < C.MEET_TILES * T) meetMob(m);
     });
   });
+}
+
+/* ---- held back until the opening's done, then up out of the surf (creature data: spawn.afterIntro) ----
+   No crabs while you're still getting your axe on and chopping your first tree (Brandon, Dec 21: you could fill
+   your bar with crab drops before your guide hands you anything). Once the opening ends, the first few scuttle up
+   out of the sea near you, one after another, and your guide says a word about them. */
+const heldBack = def => !!def.spawn.afterIntro && intro.step !== 'done';
+let surfThen = null; // what happens once the last one is up the beach (your guide's line)
+function surfIn(kind) {
+  const def = L.CREATURES[kind], I = home(), g = I.g, want = mobWant(def);
+  const seaBy = k => [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dc, dr]) => { const p = L.center(g, k.c + dc, k.r + dr); return !L.groundAt(g, p.x, p.z); });
+  const from = actor.pos, d = k => { const p = L.center(g, k.c, k.r); return Math.hypot(p.x - from.x, p.z - from.z) / T; };
+  const shore = I[kind + 'Zone'].filter(k => !L.isSolid(g, k.c, k.r) && !placedAt(0, k.c, k.r) && seaBy(k))
+    .sort((a, b) => Math.abs(d(a) - 5) - Math.abs(d(b) - 5)); // about five tiles off: close enough to see, not on top of you
+  const used = [];
+  MOB_LIST[kind].filter(m => m.isl === 0).slice(0, want).forEach((m, i) => {
+    const k = shore.find(q => used.every(u => Math.hypot(u.c - q.c, u.r - q.r) >= def.spawn.apart)); if (!k) return;
+    used.push(k); putMob(m, k, false);
+    const [dc, dr] = seaBy(k);
+    m.surf = { fx: m.x + dc * C.SURF_OUT * T, fz: m.z + dr * C.SURF_OUT * T, tx: m.x, tz: m.z, t: -i * C.SURF_GAP };
+    m.yaw = Math.atan2(-dc, -dr); m.root.visible = false;
+  });
+  return used.length;
+}
+function stepSurf(m, dt) {
+  const s = m.surf, was = s.t; s.t += dt;
+  if (s.t < 0) { m.root.visible = false; return; }
+  const g = islands[m.isl].g, u = Math.min(1, s.t / C.SURF_TIME), e = 1 - (1 - u) * (1 - u);
+  if (was < 0) { // out of the water: a splash
+    Sfx.splash(); for (let i = 0; i < 6; i++) spawn('puff', s.fx + (Math.random() - 0.5) * 0.6, 0.15, s.fz + (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, 1.4 + Math.random(), (Math.random() - 0.5) * 1.2, 0.5);
+  }
+  m.x = s.fx + (s.tx - s.fx) * e; m.z = s.fz + (s.tz - s.fz) * e; m.grow = 1;
+  const ground = L.heightAt(g, s.tx, s.tz) || 0.5;
+  m.root.visible = true; m.root.position.set(m.x, -0.35 + (ground + 0.35) * Math.min(1, e * 1.25), m.z);
+  m.root.rotation.y = m.yaw + Math.sin(s.t * 18) * 0.12; // a little sideways wiggle as it scuttles
+  if (u >= 1) { m.surf = null; m.root.position.y = ground; }
 }
 
 /* ---- brains ---- */
@@ -2870,6 +2908,7 @@ $('gico').innerHTML = ICONS.gear;
 const EMPTY_LOOK = { axe: 'axe', pick: 'pick', weapon: 'gloves', armor: 'shellArmor' };
 function openGear() {
   if (menuOpen || actor.mode !== 'walk' || sleepOn() || koOn()) return;
+  if (talkOn() && !gearTalkDone()) return;
   gearOpen = true; openSheet(gearEl); renderGear();
 }
 function renderGear() {
@@ -2894,12 +2933,26 @@ function renderGear() {
   gfootEl.textContent = (!kit.gear[L.gearIndex('weapon')] ? 'No weapon yet, so you bonk with your paws. 2 crab claws make claw gloves. ' : '') +
     (ar && L.cracked(kit, ar) ? 'Your ' + L.nameOf(ar).toLowerCase() + ' is cracked: ' + C.SHELL_FIX + ' cracked shells fix it at the workbench. ' : '') + (touchy ? 'Hold a stack to drag it' : 'Press 1 to 5 to put on a tool. Hold a stack to drag it. Esc to close');
 }
+// Tapping Gear while the line that points at it is up: that's the answer, so the talk ends and Gear opens.
+// Any other time someone's talking, Gear waits until they're done.
+function gearTalkDone() {
+  const tp = talkPoint();
+  if (!tp || tp.step !== 'gearButton' || talk.i !== talk.lines.length - 1) return false;
+  talk.shown = talk.lines[talk.i].length; nextTalk();
+  return !talkOn();
+}
 function bumpGear() { gearB.classList.remove('bump'); void gearB.offsetWidth; gearB.classList.add('bump'); }
 function bumpWhere(name, i) { document.querySelectorAll(`.slot[data-list="${name}"][data-i="${i}"]`).forEach(el => { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }); }
+// a double-tap is a tap that puts it on and a second tap on the same slot: that second one is ignored, so
+// it can't put back on what the first tap took off (Brandon, Dec 21: double-tapping should equip too)
+let eqTapI = -1, eqTapT = -1e9;
 function equipFromBar(i) {
-  Sfx.init(); const q = bar[i]; if (!q) return 'none';
+  Sfx.init();
+  if (i === eqTapI && performance.now() - eqTapT < C.DOUBLE_TAP * 1000) return 'same';
+  const q = bar[i]; if (!q) return 'none';
   const r = L.equip(bar, i, kit);
   if (r !== 'ok') { Sfx.pop(1); showHint(L.nameOf(q.id) + ': ' + q.n + ' of ' + L.capOf(q.id) + '. Only tools go in your gear', 2.2); return r; }
+  eqTapI = i; eqTapT = performance.now();
   Sfx.pop(3); buzz(10); showTool(); renderBar();
   const g = L.gearIndex(L.gearOf(q.id)); bumpWhere('gear', g); bumpWhere('bar', i);
   if (!gearOpen) { bumpGear(); showHint(L.nameOf(q.id) + ' is on' + (bar[i] ? '. ' + L.nameOf(bar[i].id) + ' went to your bar' : ''), 2.4); }
@@ -3274,11 +3327,12 @@ function stepFade(dt) {
 let hudKey = '';
 function stepHud() {
   const walk = actor.mode === 'walk' && !voyage;
-  const showGear = walk && !menuOpen && !sleepOn() && !koOn() && !introBusy(), showHearts = !menuOpen && (walk || koOn() || actor.mode === 'ride');
+  const tp = talkPoint(), gearLine = !!tp && tp.step === 'gearButton'; // he's telling you to tap Gear: show it
+  const showGear = walk && !menuOpen && !sleepOn() && !koOn() && (!introBusy() || gearLine), showHearts = !menuOpen && (walk || koOn() || actor.mode === 'ride');
   const showCall = showGear && uni.met; // on Pebble Rock too: your unicorn sparkles over the sea
   const showMenu = !menuOpen && !voyage && !sleepOn() && !koOn(), showPhone = showMenu && hasPhone();
   const key = showGear + '|' + showHearts + '|' + showCall + '|' + showMenu + '|' + showPhone;
-  if (key !== hudKey) { hudKey = key; menuB.classList.toggle('hide', !showMenu); phoneB.classList.toggle('hide', !showPhone); hspEl.classList.toggle('hide', !showPhone); gearB.classList.toggle('hide', !showGear); heartsEl.classList.toggle('hide', !showHearts); callB.classList.toggle('hide', !showCall); }
+  if (key !== hudKey) { hudKey = key; menuB.classList.toggle('hide', !showMenu); phoneB.classList.toggle('hide', !showPhone); hspEl.classList.toggle('hide', !showPhone); if (showGear && gearB.classList.contains('hide') && gearLine) bumpGear(); gearB.classList.toggle('hide', !showGear); heartsEl.classList.toggle('hide', !showHearts); callB.classList.toggle('hide', !showCall); }
 }
 function noTool(kind) {
   const slot = toolFor(kind), g = L.GEAR[L.gearIndex(slot)];
@@ -4187,7 +4241,7 @@ function startTalk(lines, opts = {}) {
   const hand = [];
   if (opts.gift !== undefined) hand.push({ line: opts.gift, id: 'phone', to: 'phone' });
   if (opts.give) hand.push({ line: opts.give.line, id: opts.give.item, to: opts.give.to });
-  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who };
+  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who, points: opts.points || null };
   talkN.textContent = who.def.name; talkEl.classList.remove('hide', 'ready'); bumpEl(talkEl);
   talkTx.textContent = ''; joyEnd({ pointerId: joy.id }); hideHint();
   (Sfx[who.B.voice] || Sfx.hoot)();
@@ -4195,6 +4249,7 @@ function startTalk(lines, opts = {}) {
 const handHere = () => talk && talk.hand.find(h => h.line === talk.i && !h.done);
 function nextTalk() {
   if (!talk || talk.wait) return;
+  if (talk.full) { Sfx.nope(); shakeEl(barEl); return; } // not until you've made room
   const line = talk.lines[talk.i];
   if (talk.shown < line.length) { talk.shown = line.length; talkTx.textContent = line; return; }
   if (handHere()) { startHandOver(handHere()); return; }
@@ -4207,13 +4262,15 @@ function stepTalk(dt) {
   npcs.forEach(n => { if (!talk || talk.who !== n) n.speaking = false; });
   if (!talk) return;
   const line = talk.lines[talk.i], who = talk.who;
-  if (talk.shown < line.length) {
+  if (talk.full) { stepPockets(); who.speaking = false; talkEl.classList.remove('ready'); }
+  else if (talk.shown < line.length) {
     const was = Math.floor(talk.shown); talk.shown = Math.min(line.length, talk.shown + dt * 42);
     const n = Math.floor(talk.shown); if (n !== was) { talkTx.textContent = line.slice(0, n); if ((talk.blip += n - was) >= 4) { talk.blip = 0; Sfx.blip(); } }
   }
   who.speaking = talk.shown < line.length;
-  if (!who.speaking && !talk.wait && handHere()) startHandOver(handHere());
-  talkEl.classList.toggle('ready', !who.speaking && !talk.wait);
+  if (talk && !who.speaking && !talk.wait && !talk.full && handHere()) startHandOver(handHere());
+  if (!talk) return;
+  talkEl.classList.toggle('ready', !who.speaking && !talk.wait && !talk.full);
   // over their head, kept clear of the buttons at the top and the bar at the bottom
   const head = who.on && who.look.root.visible ? new THREE.Vector3(who.pos.x, who.look.root.position.y + who.B.r * who.B.talkY, who.pos.z) : new THREE.Vector3(actor.pos.x, actor.pos.y + 2.2, actor.pos.z);
   const [hx, hy] = screenOf(head);
@@ -4235,10 +4292,19 @@ function givePhone() {
 const owned = id => L.countOf(bar, id) > 0 || L.countOf(kit.gear, id) > 0;
 // a tool someone hands you: into your quick bar (you put it on yourself), or straight into its gear slot,
 // never over a better one. Nothing if you have it already (a reload part way through the opening).
+// Will it fit? The phone does, and so does a tool whose gear slot is empty; anything else needs room in your bar.
+// Every hand-over asks this first (startHandOver), so nobody ever hands you something that falls on the floor.
+function roomFor(id, to) {
+  if (to === 'phone' || owned(id)) return true;
+  const slot = L.ITEMS[id] && L.ITEMS[id].gear;
+  if (to === 'gear' && slot && !L.equipped(kit, slot)) return true;
+  return L.addTo(L.cloneSlots(bar), id, 1) === 0;
+}
 function giveItem(id, to) {
   if (owned(id)) return;
-  if (to === 'bar') { if (L.addTo(bar, id, 1)) return; renderBar(); bar.forEach((q, k) => { if (q && q.id === id) bumpWhere('bar', k); }); }
-  else { const slot = L.ITEMS[id] && L.ITEMS[id].gear; if (!slot || L.equipped(kit, slot)) return; L.giveTool(kit, id); showTool(); bumpGear(); }
+  const slot = L.ITEMS[id] && L.ITEMS[id].gear;
+  if (to === 'gear' && slot && !L.equipped(kit, slot)) { L.giveTool(kit, id); showTool(); bumpGear(); }
+  else { if (L.addTo(bar, id, 1)) return; renderBar(); bar.forEach((q, k) => { if (q && q.id === id) bumpWhere('bar', k); }); } // a slot already taken: into your bar
   hudKey = ''; log('intro.item', { id, to });
 }
 // the New item card (src/view/itemCard.ts), reused for anything you're handed or find for the first time
@@ -4248,6 +4314,20 @@ function showCard(id, then) {
   const ph = id === 'phone';
   card.show({ icon: ph ? PHONE_SVG : itemSvg(id), name: ph ? data.tutorial.phone.name : L.nameOf(id), about: ph ? data.tutorial.phone.about : (L.ITEMS[id] && L.ITEMS[id].about) }, then);
   Sfx.ding(); buzz([10, 40, 10]); log('card.show', { id });
+}
+// Your bar's full: the hand-over waits. They say their `full` line (the bubble stays on it, taps don't move it
+// on), the pointer shows you how to drop something, and once there's room they carry on with the hand-over.
+function pocketsFull(h) {
+  if (talk.full === h) return;
+  const say = (talk.who.def.full || L.GUIDES.owliver.full || ['Your pockets are full. Make some room first.'])[0];
+  talk.full = h; talk.shown = 1e9; talkTx.textContent = say; bumpEl(talkEl); shakeEl(barEl);
+  (Sfx[talk.who.B.voice] || Sfx.hoot)(); Sfx.nope(); buzz(10); log('talk.full', { id: h.id });
+}
+function stepPockets() {
+  const h = talk && talk.full; if (!h) return;
+  if (!roomFor(h.id, h.to)) return;
+  talk.full = null; talk.shown = talk.lines[talk.i].length; talkTx.textContent = talk.lines[talk.i];
+  startHandOver(h);
 }
 // The speaker tosses it to you in a little arc, then it's yours and the card shows it. The talk waits.
 const handOvers = [];
@@ -4263,6 +4343,8 @@ function handMesh(id) {
 }
 function startHandOver(h) {
   if (!talk || talk.wait) return;
+  if (!roomFor(h.id, h.to)) { pocketsFull(h); return; }
+  talk.full = null;
   talk.wait = true; h.done = true;
   const who = talk.who, from = new THREE.Vector3(who.pos.x, who.pos.y + who.B.r * 2.2, who.pos.z);
   const m = handMesh(h.id); m.position.copy(from); scene.add(m); Sfx.whoosh();
@@ -4286,18 +4368,23 @@ function stepHandOvers(dt) {
 const coach = createCoach(document);
 let coachStep = null;
 const COACH_TARGETS = {
+  quickBar: () => barEl,
   gearButton: () => gearB,
+  gearBar: id => { if (!gearOpen) return null; const k = bar.findIndex(q => q && q.id === id); return k >= 0 ? gbarEl.children[k] : null; },
   gearSlot: slot => gearOpen ? gslotsEl.children[L.gearIndex(slot)] && gslotsEl.children[L.gearIndex(slot)].firstElementChild : null,
   barItem: id => { const k = bar.findIndex(q => q && q.id === id); return k >= 0 ? barEl.children[k] : null; },
 };
 function coachEl(target) { const [k, arg] = target.split(':'); return COACH_TARGETS[k] ? COACH_TARGETS[k](arg) : null; }
 function coachShow(id) { if (coachStep !== id) { coachStep = id; log('tutorial.step', { id }); } }
 function coachOff() { coachStep = null; coach.hide(); }
+// the step a talk line points at (a castaway's `points`): the pointer lands on what they're talking about
+function talkPoint() { return talk && !talk.wait && talk.points ? talk.points.find(p => p.line === talk.i) : null; }
 // every frame: point at the step's target while it's on screen, else hide until it is
 function stepCoach() {
-  const st = coachStep && data.tutorial.steps[coachStep], el = st && coachEl(st.target);
-  const shown = el && !el.closest('.hide') && !card.on && !talkOn();
-  if (shown) coach.point(el, st.text); else if (coach.on) coach.hide();
+  const tp = talkPoint(), id = talk && talk.full ? 'makeRoom' : tp ? tp.step : talkOn() ? null : coachStep;
+  const st = id && data.tutorial.steps[id], el = st && coachEl(st.target);
+  const shown = el && !el.closest('.hide') && !card.on;
+  if (shown) coach.point(el, st.text, st.from); else if (coach.on) coach.hide();
   if (coach.on) coach.follow();
 }
 // bare: a brand new island (no gear saved), where you wash up with nothing at all and your guide gives you your
@@ -4319,7 +4406,7 @@ function wakeUp() {
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
-  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startGear, give: guideData().gives && guideData().gives.hello }); }, true);
+  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startGear, give: guideData().gives && guideData().gives.hello, points: guideData().points && guideData().points.hello }); }, true);
 }
 // the gear step: the axe he gave you is in your bar; the pointer shows you Gear, then where to drag it
 let gearedT = -1;
@@ -4333,7 +4420,9 @@ function stepGear(dt) {
   if (intro.step !== 'gear') return;
   if (gearedT < 0) {
     if (L.equipped(kit, 'axe')) { gearedT = 0; coachOff(); Sfx.ding(); log('tutorial.done', { id: 'equipAxe' }); return; }
-    coachShow(gearOpen ? 'equipAxe' : 'gearButton');
+    // on the Gear page: the axe in your bar first; once you lift it, the Axe slot it goes in
+    const lifting = drag && drag.on && drag.name === 'bar' && bar[drag.i] && bar[drag.i].id === 'axe';
+    coachShow(!gearOpen ? 'gearButton' : lifting ? 'dropAxe' : 'pickAxe');
     return;
   }
   // put on: a moment to see it land, then the Gear page closes and your guide tells you how tools work
@@ -4374,9 +4463,16 @@ function startReward() {
 }
 function finishIntro() {
   givePhone(); intro.step = 'done'; hudKey = '';
-  gd.home = findGuideHome(); flyGuide(gd.home.x, gd.home.z, () => { gd.yaw = 0; });
-  uni.meetT = 0; // your unicorn comes to say hi a few seconds later
-  showHint('Your Phone is top right. Tasks and Goals pay Horseshoes', 5); told.phoneHello = true;
+  const off = () => {
+    gd.home = findGuideHome(); flyGuide(gd.home.x, gd.home.z, () => { gd.yaw = 0; });
+    uni.meetT = 0; // your unicorn comes to say hi a few seconds later
+    showHint('Your Phone is top right. Tasks and Goals pay Horseshoes', 5); told.phoneHello = true;
+  };
+  // the crabs come up out of the surf, and he has a word about them before he flies home
+  const lines = guideData().crabs, n = actor.isl === 0 ? L.CREATURE_IDS.reduce((a, id) => a + (L.CREATURES[id].spawn.afterIntro === 'surf' ? surfIn(L.CREATURES[id].kind) : 0), 0) : 0;
+  if (!n || !lines) { off(); return; }
+  log('intro.surf', { n });
+  surfThen = () => { faceEachOther(); Sfx.hoot(); startTalk(lines, { end: off }); };
 }
 // walk up to a castaway and tap to chat (target kind 'guide', for any of them)
 function nearGuide() {
