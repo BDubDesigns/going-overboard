@@ -74,6 +74,71 @@ function mesh(geo, color, o = {}) {
   if (o.line) { const l = new THREE.Mesh(geo, inkMat); l.scale.setScalar(1 + o.line); m.add(l); }
   return m;
 }
+/* ---------------- tool art: one outline per tool head, shared by its icon and the tool in your hand ----------------
+   Item art pass (Brandon, Dec 21: the axe had the right colours but didn't look like an axe). Each head is drawn
+   once, upright, on the icons' 54x54 grid: the handle runs up x=27 to y=9 and the eye sits round (27, 13), the
+   blade off to the right. The icon draws the outline flat (toolIcon); the 3D tool extrudes the very same outline
+   (toolHead), so what you see in your bar is what you hold. The silhouette test: every icon has to read as its
+   object in solid black at a small size (the gallery shows each one that way: open the game with ?gallery). */
+const hex = c => '#' + c.toString(16).padStart(6, '0'), INK = hex(P.ink);
+const TOOL_HEADS = {
+  // the fire axe off the cruise ship: a red head with a bare steel edge, and the pick spike on the back
+  axe: { paint: 'fireAxe', head: 'M23 7 H31 L44 2.5 C50 8 51 21 46 27 L31 19 H23 V16.5 L9 15.2 C7.8 14.8 7.8 13.2 9 12.8 L23 10.5 Z',
+    edge: 'M44.6 4.4 C49 10 49.2 19.6 45.3 25.2 L42.5 23.6 C45.6 18.8 45.5 11 41.9 6.3 Z' },
+  // the sturdy axe: a bigger stone head with a crystal stud
+  axe2: { paint: 'rock', head: 'M22 5.5 H31 L42 1.5 C51 8 52.5 22 45 29.5 L31 20.5 H22 Z',
+    edge: 'M43.2 3.6 C49.6 10 50.4 21.4 45.2 27.6 L42.4 25.8 C46.6 20.6 46 12 40.8 6.4 Z', stud: [40, 12.5] },
+  // the ice pick: a curved steel head, pointed both ends
+  pick: { paint: 'axe', head: 'M4 21 C9 11 17 7.5 23 7.5 H31 C37 7.5 45 11 50 21 C43 16.5 37 15 31 15.5 H23 C17 15 11 16.5 4 21 Z' },
+};
+// a crab's pincer (the claw drop, and the claw gloves' mitt): two prongs with a gap between them
+const CLAW_PATH = 'M12 45 C7 35 10 24 19 19 C22 12 29 6 41 4 C39 11 34 16 28.5 21 C34 17.5 41 16.5 48 18.5 C45 27 37 32 30.5 33 C30 40 24 46.5 17 48 C14.5 48.4 13 47 12 45 Z';
+function toolIcon(id, tf = 'translate(2.5 4) scale(.91) rotate(40 27 29)') {
+  const h = TOOL_HEADS[id], ink = hex(P.ink);
+  return `<g transform="${tf}"><path d="M27 50 L27 9" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><path d="M27 50 L27 9" stroke="${hex(P.trunk)}" stroke-width="4" stroke-linecap="round"/>` +
+    `<path d="${h.head}" fill="${hex(P[h.paint])}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>` +
+    (h.edge ? `<path d="${h.edge}" fill="#eef0f6"/>` : '') + '<rect x="23.5" y="8.5" width="7" height="9" rx="1.5" fill="' + ink + '" opacity=".25"/>' +
+    (h.stud ? `<path d="M${h.stud[0]} ${h.stud[1] - 3.5} l3 3.5 l-3 3.5 l-3 -3.5 Z" fill="${hex(P.crystal)}" stroke="${ink}" stroke-width="1.8"/>` : '') + '</g>';
+}
+// An SVG path (absolute M, L, H, V, C, Z only) as a THREE.Shape, mapped by map(x, y) => [X, Y].
+function pathShape(d, map) {
+  const sh = new THREE.Shape(), tk = d.match(/[MLHVCZ]|-?[\d.]+/g); let i = 0, cmd = '', x = 0, y = 0, first = true;
+  const num = () => +tk[i++], at = (px, py) => map(px, py);
+  while (i < tk.length) {
+    if (/[MLHVCZ]/.test(tk[i])) cmd = tk[i++];
+    if (cmd === 'Z') { sh.closePath(); continue; }
+    if (cmd === 'C') { const a = at(num(), num()), b = at(num(), num()); x = num(); y = num(); const c = at(x, y); sh.bezierCurveTo(a[0], a[1], b[0], b[1], c[0], c[1]); continue; }
+    if (cmd === 'H') x = num(); else if (cmd === 'V') y = num(); else { x = num(); y = num(); }
+    const p = at(x, y);
+    if (cmd === 'M' && first) { sh.moveTo(p[0], p[1]); first = false; } else sh.lineTo(p[0], p[1]);
+  }
+  return sh;
+}
+// an outline, extruded `depth` thick and centred on itself (so its ink outline grows evenly all round)
+function extrudeMesh(d, map, depth, color, o = {}) {
+  const geo = new THREE.ExtrudeGeometry(pathShape(d, map), { depth, bevelEnabled: true, bevelThickness: depth * 0.25, bevelSize: depth * 0.18, bevelSegments: 1, curveSegments: 6 });
+  geo.computeBoundingBox(); const c = new THREE.Vector3(); geo.boundingBox.getCenter(c); geo.translate(-c.x, -c.y, -c.z);
+  const m = mesh(geo, color, o), g = new THREE.Group(); m.position.copy(c); g.add(m); g.userData.part = m; return g;
+}
+// A tool head as a 3D piece: the handle runs along +y and the blade points +x (thickness along z), with the eye
+// at the origin, `size` metres per icon unit. Callers turn it to fit (the hand, a toss).
+function toolHead(id, size = 0.0072) {
+  const h = TOOL_HEADS[id], g = new THREE.Group(), map = (x, y) => [(x - 27) * size, (13 - y) * size];
+  const head = extrudeMesh(h.head, map, 0.034, P[h.paint], { flat: true, line: 0.08 }); g.add(head);
+  if (h.edge) g.add(extrudeMesh(h.edge, map, 0.042, P.axe, { flat: true }));
+  if (h.stud) { const st = mesh(new THREE.OctahedronGeometry(0.035, 0), P.crystal, { flat: true }); const [sx, sy] = map(h.stud[0], h.stud[1]); st.position.set(sx, sy, 0.03); g.add(st); }
+  g.userData.paint = head.userData.part; g.userData.id = id;
+  return g;
+}
+// the claw mitt: the claw's own outline, puffed up, with a cuff; the pincer points along +x and up (+y)
+// (the wrist at the origin, the arm running off down -y)
+function clawMitt(size = 0.0046) {
+  const g = new THREE.Group(), map = (x, y) => [(x - 15) * size, (45 - y) * size];
+  g.add(extrudeMesh(CLAW_PATH, map, 0.075, P.crab, { line: 0.08 }));
+  const cuff = mesh(new THREE.TorusGeometry(0.05, 0.022, 6, 12), P.crabSpot, { cast: false }); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.01; g.add(cuff);
+  return g;
+}
+
 // Soft light: a round glow that fades smoothly to nothing at its edge, added onto what's behind it (additive),
 // never written to the depth buffer. glowBall is a camera-facing sprite (a halo round a lamp, a horn, a fire);
 // glowPool is the same falloff laid flat on the ground. Both are groups sized `size` across with .material on
@@ -1080,14 +1145,12 @@ function makeDoll() {
     body.add(g); return g;
   });
   // tools in the right hand (arms[0] is the doll's right, on -x when facing +z)
-  const grip = new THREE.Group(); grip.position.y = -0.3; grip.rotation.x = Math.PI / 4; arms[0].add(grip);
+  const grip = new THREE.Group(); grip.position.y = -0.3; grip.rotation.x = -C.TOOL_CARRY_TILT; arms[0].add(grip); // poseDoll tilts it
   const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.55, 6), P.trunk, { line: 0.15 }); handle.rotation.x = Math.PI / 2; handle.position.z = 0.22; grip.add(handle);
-  const axeHead = mesh(new THREE.BoxGeometry(0.05, 0.2, 0.14), P.fireAxe, { flat: true, line: 0.12 }); axeHead.position.set(0, -0.08, 0.44); grip.add(axeHead);
-  // the fire axe off the cruise ship: painted red, with a bare steel edge
-  const edge = mesh(new THREE.BoxGeometry(0.055, 0.035, 0.15), P.axe, { flat: true }); edge.position.y = -0.1; axeHead.add(edge);
-  const pickHead = new THREE.Group(); pickHead.position.set(0, 0, 0.46); grip.add(pickHead);
-  const pk = mesh(new THREE.BoxGeometry(0.05, 0.42, 0.06), P.axe, { flat: true, line: 0.12 }); pk.rotation.x = 0.0; pickHead.add(pk);
-  [1, -1].forEach(s => { const tip = mesh(new THREE.ConeGeometry(0.04, 0.12, 4), P.axe, { flat: true, line: 0.12 }); tip.position.y = s * 0.26; if (s < 0) tip.rotation.x = Math.PI; pickHead.add(tip); });
+  // the heads are the icons' own outlines (toolHead), turned so the handle runs forward and the blade hangs down
+  const inGrip = g => { g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); g.position.set(0, 0, 0.44); grip.add(g); return g; };
+  const axeHead = inGrip(toolHead('axe')); // the fire axe off the cruise ship: red, with a bare steel edge and a pick spike
+  const pickHead = inGrip(toolHead('pick'));
   pickHead.visible = false;
   const headG = new THREE.Group(); headG.position.y = 1.0; body.add(headG);
   headG.add(sphere(0.28, P.skin));
@@ -1099,23 +1162,19 @@ function makeDoll() {
     const c = mesh(new THREE.SphereGeometry(0.045, 8, 6), P.cheeks, { cast: false }); c.position.set(x * 1.6, -0.08, 0.22); c.scale.set(1, 0.6, 0.4); headG.add(c);
   });
   // the sturdy axe: a bigger stone head with a crystal stud, hidden until you make it
-  const axe2 = new THREE.Group(); axe2.position.set(0, -0.09, 0.44); grip.add(axe2); axe2.visible = false;
-  const a2 = mesh(new THREE.BoxGeometry(0.08, 0.3, 0.2), P.rock, { flat: true, line: 0.12 }); axe2.add(a2);
-  const st = mesh(new THREE.OctahedronGeometry(0.05, 0), P.crystal, { flat: true }); st.position.set(0.05, 0.02, 0); axe2.add(st);
+  const axe2 = inGrip(toolHead('axe2')); axe2.visible = false;
   // claw gloves: a crab-claw mitt on each hand, worn when a crab is the target
   const gloves = arms.map((a, i) => {
-    const g = new THREE.Group(); g.position.y = -0.32; a.add(g);
-    const mitt = mesh(new THREE.SphereGeometry(0.095, 10, 8), P.crab, { line: 0.1 }); mitt.scale.set(1, 0.9, 1.15); g.add(mitt);
-    const top = mesh(new THREE.SphereGeometry(0.07, 8, 6), P.crab, { line: 0.12 }); top.scale.set(0.8, 0.55, 1.5); top.position.set(0, -0.02, 0.11); top.rotation.x = -0.35; g.add(top);
-    const lo = mesh(new THREE.SphereGeometry(0.05, 8, 6), P.crab2, { line: 0.14 }); lo.scale.set(0.8, 0.5, 1.4); lo.position.set(0, -0.08, 0.1); lo.rotation.x = 0.3; g.add(lo);
-    const cuff = mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 12), P.crabSpot, { cast: false }); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.07; g.add(cuff);
+    // the claw icon's own outline, as a mitt: the pincer reaches forward and down from the wrist
+    const g = clawMitt(); g.position.y = -0.27; a.add(g);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0)));
     g.visible = false; return g;
   });
   // toy 14: sockets, named attach points that gear snaps onto (L.SOCKETS.player). They ride along with the part
   // they're on, so a helmet nods with the head and a chest plate leans with the body.
   const sock = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const sockets = { head: sock(headG, 0, 0, 0), chest: sock(body, 0, 0.56, 0), back: sock(body, 0, 0.58, 0), handR: sock(arms[0], 0, -0.3, 0), handL: sock(arms[1], 0, -0.3, 0) };
-  return { root, body, legs, arms, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
+  return { root, body, legs, arms, grip, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
 }
 /* toy 14: pieces that snap onto sockets, by name (an item's `fit` in the logic script names them). Each builder gets
    `cracked` (worn out armor looks pale with a crack). A piece with no builder shows as a small crate, like items. */
@@ -1448,8 +1507,8 @@ const touchy = window.matchMedia && matchMedia('(pointer:coarse)').matches;
 function starPath(cx, cy, R, r) { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1) + ' '; } return d + 'Z'; }
 const ICONS = {
   talk: '<path d="M8 13 C8 9 11 6 15 6 H39 C43 6 46 9 46 13 V30 C46 34 43 37 39 37 H25 L14 47 L16 37 H15 C11 37 8 34 8 30 Z" fill="#fff6ee" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><circle cx="18" cy="22" r="3.2" fill="#4a2850"/><circle cx="27" cy="22" r="3.2" fill="#ff4f9a"/><circle cx="36" cy="22" r="3.2" fill="#4a2850"/>',
-  axe: '<path d="M20 44 L36 14" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M20 44 L36 14" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M30 9 C40 6 49 12 49 22 C43 20 37 21 33 24 Z" fill="#e0403a" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M39 8.5 C45 10 48.5 15 48.5 20.5" stroke="#eef0f6" stroke-width="3" fill="none" stroke-linecap="round"/>',
-  pick: '<path d="M18 46 L34 16" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M18 46 L34 16" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M14 14 C24 6 40 6 48 18 C40 14 26 13 14 14 Z" fill="#eef0f6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
+  axe: toolIcon('axe'),
+  pick: toolIcon('pick'),
   anchor: '<circle cx="27" cy="12" r="5" fill="#fff6ee" stroke="#4a2850" stroke-width="4"/><path d="M27 17 V45 M17 24 H37 M10 32 C12 42 20 46 27 46 C34 46 42 42 44 32" fill="none" stroke="#4a2850" stroke-width="4.5" stroke-linecap="round"/>',
   hammer: '<path d="M23 46 L31 22" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M23 46 L31 22" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><rect x="17" y="9" width="26" height="13" rx="4" transform="rotate(18 30 15)" fill="#eef0f6" stroke="#4a2850" stroke-width="3"/>',
   place: '<rect x="9" y="30" width="36" height="14" rx="4" fill="#d7f4e3" stroke="#4a2850" stroke-width="3"/><path d="M27 7 V27 M17 17 H37" stroke="#4a2850" stroke-width="5.5" stroke-linecap="round"/>',
@@ -1457,8 +1516,8 @@ const ICONS = {
   check: '<path d="M12 28 L23 39 L43 15" fill="none" stroke="#4a2850" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>',
   bonk: '<path d="M27 4 L32 17 L46 12 L38 24 L50 32 L35 34 L37 49 L27 39 L17 49 L19 34 L4 32 L16 24 L8 12 L22 17 Z" fill="#ffc93d" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M22 25 L25 29 M32 25 L29 29" stroke="#4a2850" stroke-width="3" stroke-linecap="round"/>',
   chest: '<rect x="8" y="27" width="38" height="20" rx="4" fill="#e2b07e" stroke="#4a2850" stroke-width="3"/><path d="M19 27 V47 M35 27 V47" stroke="#c98a5a" stroke-width="3"/><path d="M6 20 C6 4 48 4 48 20 Z" transform="rotate(-14 8 20)" fill="#ff9478" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><circle cx="27" cy="30" r="3.5" fill="#ffc93d" stroke="#4a2850" stroke-width="2"/>',
-  gloves: '<path d="M13 47 C9 39 9 29 13 23 C16 18 23 17 27 19 L29 11 C33 4 45 5 48 13 C44 12 40 14 38 18 C44 17 49 21 48 28 C43 27 38 29 36 32 C38 38 35 45 30 47 Z" fill="#ff9478" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M12 43 C18 46 25 46 31 44" stroke="#ffc2ae" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="20" cy="29" r="2.4" fill="#ffc2ae"/><circle cx="27" cy="26" r="1.8" fill="#ffc2ae"/>',
-  gear: '<g transform="translate(54 0) scale(-1 1)">' + '<path d="M18 46 L34 16" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M18 46 L34 16" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M14 14 C24 6 40 6 48 18 C40 14 26 13 14 14 Z" fill="#eef0f6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/></g>' + '<path d="M20 44 L36 14" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M20 44 L36 14" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M30 9 C40 6 49 12 49 22 C43 20 37 21 33 24 Z" fill="#eef0f6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
+  gloves: `<g transform="translate(1 -3)"><path d="${CLAW_PATH}" fill="#ff9478" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><circle cx="31" cy="11.5" r="2" fill="#fff"/><circle cx="40" cy="22" r="1.7" fill="#fff"/><path d="M8 41 L27 47 L24 54 L5 48 Z" fill="#ffc2ae" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M10 45 L24 49.5" stroke="#ff9478" stroke-width="2.2" stroke-linecap="round"/></g>`,
+  gear: toolIcon('pick', 'translate(54 0) scale(-1 1) translate(4 4) scale(.85) rotate(40 27 29)') + toolIcon('axe', 'translate(4 4) scale(.85) rotate(40 27 29)'),
   uni: '<circle cx="15" cy="21" r="6.5" fill="#ff9cc6" stroke="#4a2850" stroke-width="2.5"/><circle cx="12" cy="31" r="6.5" fill="#ffc29a" stroke="#4a2850" stroke-width="2.5"/><circle cx="14" cy="41" r="6" fill="#ffe58a" stroke="#4a2850" stroke-width="2.5"/><circle cx="19" cy="48" r="5" fill="#9fe3b9" stroke="#4a2850" stroke-width="2.5"/><path d="M29 18 L39 3 L34 20 Z" fill="#ffd66b" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M31.5 14 L36 12.5 M33 9.5 L37 8" stroke="#4a2850" stroke-width="1.6" stroke-linecap="round"/><path d="M26 20 L23 9 L31 16 Z" fill="#fffafd" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M18 51 C17 39 18 28 24 21 C29 15 37 16 42 22 C46 26 50 30 48 35 C46 40 39 41 34 39 C32 43 32 47 33 51 Z" fill="#fffafd" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><ellipse cx="43.5" cy="34.5" rx="5" ry="4.3" fill="#ffe3ef"/><circle cx="45.5" cy="33.5" r="1.2" fill="#4a2850"/><ellipse cx="33" cy="27.5" rx="2.7" ry="3.5" fill="#4a2850"/><circle cx="34" cy="26.2" r="1" fill="#fff"/><ellipse cx="37" cy="33.5" rx="3" ry="1.8" fill="#ffb3c8"/><circle cx="26" cy="19" r="4.2" fill="#c9a8ff" stroke="#4a2850" stroke-width="2.2"/>',
   off: '<path d="M27 7 V34 M16 24 L27 35 L38 24" fill="none" stroke="#4a2850" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 46 H45" stroke="#4a2850" stroke-width="5" stroke-linecap="round"/><path d="M14 46 H40" stroke="#a8d98a" stroke-width="2" stroke-linecap="round"/>',
   jump: '<path d="M7 44 A20 20 0 0 1 47 44" fill="none" stroke="#4a2850" stroke-width="8.5"/><path d="M7 44 A20 20 0 0 1 47 44" fill="none" stroke="#ff9cc6" stroke-width="4.5"/><path d="M13 44 A14 14 0 0 1 41 44" fill="none" stroke="#4a2850" stroke-width="8.5"/><path d="M13 44 A14 14 0 0 1 41 44" fill="none" stroke="#ffe58a" stroke-width="4.5"/><path d="M19 44 A8 8 0 0 1 35 44" fill="none" stroke="#4a2850" stroke-width="8.5"/><path d="M19 44 A8 8 0 0 1 35 44" fill="none" stroke="#9fd4ff" stroke-width="4.5"/><path d="M45 5 L47 11 L53 13 L47 15 L45 21 L43 15 L37 13 L43 11 Z" fill="#fff6ee" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/>',
@@ -1474,26 +1533,33 @@ const ITEM_SVG = {
   // toy 15: the Emperor's throne (a gift: carried in your bar, handed over by talking to him)
   throne: big('<path d="M8 30 V8 C8 3 26 3 26 8 V30" fill="#e2b07e" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 10 C11 6 23 6 23 10" fill="none" stroke="#f2b93b" stroke-width="2.5" stroke-linecap="round"/><circle cx="17" cy="12" r="2.6" fill="#ffb8d6" stroke="#4a2850" stroke-width="1.6"/><rect x="5" y="18" width="24" height="7" rx="2.5" fill="#c8324a" stroke="#4a2850" stroke-width="2.5"/><path d="M8 25 V31 M26 25 V31" stroke="#4a2850" stroke-width="3" stroke-linecap="round"/><path d="M4 31 H30" stroke="#4a2850" stroke-width="2.5" stroke-linecap="round"/>'),
   wood: big('<rect x="3" y="11" width="26" height="12" rx="6" fill="#c98a5a" stroke="#4a2850" stroke-width="2.5"/><ellipse cx="27" cy="17" rx="4" ry="6" fill="#f3d3a4" stroke="#4a2850" stroke-width="2.5"/><circle cx="27" cy="17" r="1.6" fill="#c98a5a"/>'),
+  // a little heap of sand, with a shell in it (it had no picture before the item art pass)
+  sand: `<path d="M4 44 C8 31 17 22 27 22 C37 22 46 31 50 44 Z" fill="${hex(P.sand)}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M12 36 C17 31 22 29 26 29" stroke="#fffaf0" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="20" cy="38" r="1.4" fill="#d8b878"/><circle cx="31" cy="34" r="1.3" fill="#d8b878"/><circle cx="38" cy="39" r="1.4" fill="#d8b878"/><path d="M33 44 C33 39 41 39 41 44 Z" fill="#ffc2ae" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>`,
   stone: big('<path d="M7 24 L5 16 L11 9 L21 8 L28 14 L29 23 L21 27 L12 27 Z" fill="#c3bfd6" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 13 L16 12" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'),
   crystal: big('<path d="M17 3 L27 14 L17 31 L7 14 Z" fill="#ff9cd0" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M7 14 H27 M17 3 V31" stroke="#4a2850" stroke-width="1.6"/>'),
-  meat: '<path d="M10 30 C8 18 20 10 31 11 C44 12 49 25 43 35 C37 45 14 45 10 30 Z" fill="#fff0e6" stroke="#4a2850" stroke-width="3"/><path d="M15 21 C23 16 35 16 43 21 M11 30 C22 25 36 25 47 29" stroke="#ff9478" stroke-width="4" fill="none" stroke-linecap="round"/>',
-  claw: '<path d="M13 46 C8 31 14 15 29 9 C40 5 49 11 47 20 C40 16 32 18 30 24 C38 22 45 26 45 33 C36 35 25 37 21 46 Z" fill="#ff9478" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M19 37 C21 31 24 28 28 26" stroke="#ff7466" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="24" cy="19" r="2.2" fill="#fff"/>',
+  // a crab leg, cracked open at the end (item art pass, Dec 21: the old round fillet didn't read as crab)
+  meat: `<path d="M7 46 L19 36 L33 16" fill="none" stroke="${INK}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 46 L19 36" stroke="#ff7466" stroke-width="7" stroke-linecap="round"/><path d="M19 36 L33 16" stroke="#ff9478" stroke-width="7" stroke-linecap="round"/><path d="M12 38 L9 34 M27 22 L23 20" stroke="${INK}" stroke-width="2.4" stroke-linecap="round"/><circle cx="19" cy="36" r="5.2" fill="#ff7466" stroke="${INK}" stroke-width="2.6"/><path d="M28 15 C28 8 34 4 40 6 C44 3 49 6 48 10.5 C52 13 50 19 45.5 19 C44.5 24 37 25 34.5 21 C30 21 27 19 28 15 Z" fill="#fff0e6" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="M35 12 C38 10.5 41 11.5 43 13.5 M37 17 C39 16.5 41 17 42 18" stroke="#ff9cb0" stroke-width="2" fill="none" stroke-linecap="round"/>`,
+  claw: `<path d="${CLAW_PATH}" fill="#ff9478" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M17 40 C19 33 23 28 28 25" stroke="#ff7466" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="31" cy="11.5" r="2" fill="#fff"/><circle cx="40" cy="22" r="1.7" fill="#fff"/>`,
   shellIntact: '<path d="M14 22 L11 15 M40 22 L43 15" stroke="#4a2850" stroke-width="3.5" stroke-linecap="round"/><path d="M5 36 C5 15 49 15 49 36 C40 41 14 41 5 36 Z" fill="#ff9478" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><circle cx="19" cy="27" r="3.2" fill="#ffc2ae"/><circle cx="30" cy="23" r="2.6" fill="#ffc2ae"/><circle cx="37" cy="30" r="2.2" fill="#ffc2ae"/>',
   shellCracked: '<path d="M4 37 C4 22 14 16 24 16 L20 24 L26 29 L21 40 C13 40 7 39 4 37 Z" fill="#ffc2ae" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M29 15 C40 16 50 23 50 36 C44 40 34 41 26 41 L31 29 L25 24 Z" fill="#ffc2ae" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
   chest: '<rect x="8" y="26" width="38" height="21" rx="4" fill="#e2b07e" stroke="#4a2850" stroke-width="3"/><path d="M19 26 V47 M35 26 V47" stroke="#c98a5a" stroke-width="3"/><path d="M6 27 C6 9 48 9 48 27 Z" fill="#ff9478" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="19" r="2.5" fill="#ffc2ae"/><circle cx="32" cy="16" r="2" fill="#ffc2ae"/><circle cx="27" cy="30" r="3.5" fill="#ffc93d" stroke="#4a2850" stroke-width="2"/>',
-  axe2: '<path d="M20 46 L34 14" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M20 46 L34 14" stroke="#9a6b4a" stroke-width="4" stroke-linecap="round"/><path d="M27 7 C40 3 51 11 50 24 C43 21 36 22 30 26 Z" fill="#c3bfd6" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M42 14 L45 17 L42 20 L39 17 Z" fill="#ff9cd0" stroke="#4a2850" stroke-width="1.8"/>',
+  axe2: toolIcon('axe2'),
   fence: '<path d="M5 22 H49 M5 34 H49" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M5 22 H49 M5 34 H49" stroke="#fff1e0" stroke-width="3.5" stroke-linecap="round"/><path d="M12 46 V16 L16 11 L20 16 V46 Z M34 46 V16 L38 11 L42 16 V46 Z" fill="#fff1e0" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/>',
   lamp: '<circle cx="27" cy="18" r="13" fill="#ff7fbf" opacity=".28"/><path d="M27 30 V47 M20 48 H34" stroke="#4a2850" stroke-width="4.5" stroke-linecap="round"/><path d="M17 12 L27 5 L37 12 Z" fill="#8b6a9a" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><rect x="19" y="12" width="16" height="17" rx="3" fill="#fff6ee" stroke="#4a2850" stroke-width="3"/><path d="M27 14 L31 20 L27 27 L23 20 Z" fill="#ff7fbf" stroke="#4a2850" stroke-width="2"/>',
-  bed: '<path d="M8 22 C8 9 24 6 27 6 C30 6 46 9 46 22 Z" fill="#ffc2ae" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M27 7 L25 13 L29 17 L27 22" fill="none" stroke="#4a2850" stroke-width="2"/><rect x="8" y="20" width="38" height="27" rx="4" fill="#e2b07e" stroke="#4a2850" stroke-width="3"/><rect x="12" y="23" width="30" height="8" rx="4" fill="#fff" stroke="#4a2850" stroke-width="2.5"/><path d="M11 33 H43 V42 C43 44 41 45 39 45 H15 C13 45 11 44 11 42 Z" fill="#ff94c2" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 36 H43" stroke="#fff6ee" stroke-width="2.5"/>',
+  // a bed side on: tall headboard, pillow, blanket, short footboard (the cracked shells make the headboard)
+  bed: `<path d="M6 47 V14 C6 9 13 9 13 14 V47" fill="#ffc2ae" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M9.5 15 L8.5 20 L11 23 L9.5 28" fill="none" stroke="${INK}" stroke-width="1.8"/><path d="M41 47 V30 C41 26 48 26 48 30 V47" fill="#ffc2ae" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="11" y="31" width="32" height="10" rx="3" fill="#fff" stroke="${INK}" stroke-width="2.6"/><rect x="13" y="24" width="12" height="8" rx="4" fill="#fff6ee" stroke="${INK}" stroke-width="2.4"/><path d="M22 30 C28 27 36 27 42 29 V41 H22 Z" fill="#ff94c2" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="M22 35 H42" stroke="#fff6ee" stroke-width="2" stroke-dasharray="3 3"/><path d="M11 41 H43" stroke="${INK}" stroke-width="3"/>`,
   starflower: ICONS.bloom,
   crown: '<path d="M8 33 C8 41 46 41 46 33 C46 26 8 26 8 33 Z" fill="none" stroke="#4a2850" stroke-width="8"/><path d="M8 33 C8 41 46 41 46 33 C46 26 8 26 8 33 Z" fill="none" stroke="#7fcf7a" stroke-width="4"/>' +
     [[10, 29, '#ffe36b'], [19, 24, '#ff9cc6'], [27, 22.5, '#ffe36b'], [35, 24, '#ff9cc6'], [44, 29, '#ffe36b'], [27, 41, '#c9a8ff']].map(([x, y, c]) => '<path d="' + starPath(x, y, 7.5, 3.4) + '" fill="' + c + '" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/>').join(''),
   flint: '<path d="M10 33 L14 16 L28 8 L43 14 L46 30 L35 44 L18 45 Z" fill="#7d7896" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M14 16 L26 24 L28 8 M26 24 L46 30 M26 24 L18 45" fill="none" stroke="#4a2850" stroke-width="1.8" opacity=".55"/><path d="M19 17 L25 13" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M44 6 L46 11 L51 12 L46 14 L44 19 L42 14 L37 12 L42 11 Z" fill="#ffe36b" stroke="#4a2850" stroke-width="1.6" stroke-linejoin="round"/>',
   campfire: '<g transform="translate(0 -3)"><path d="M27 6 C31 15 40 18 40 30 C40 38 34 43 27 43 C20 43 14 38 14 30 C14 23 19 20 20 13 C23 17 24 20 25 22 C26 16 25 11 27 6 Z" fill="#ffa94d" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M27 22 C30 27 33 29 33 34 C33 38 30 41 27 41 C24 41 21 38 21 34 C21 30 25 28 27 22 Z" fill="#ffe36b" stroke="#4a2850" stroke-width="2.2" stroke-linejoin="round"/></g><path d="M6 47 L48 38 M6 38 L48 47" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M6 47 L48 38 M6 38 L48 47" stroke="#c98a5a" stroke-width="3.5" stroke-linecap="round"/>',
-  crabCooked: '<path d="M10 30 C8 18 20 10 31 11 C44 12 49 25 43 35 C37 45 14 45 10 30 Z" fill="#ffe36b" stroke="#4a2850" stroke-width="3"/><path d="M15 21 C23 16 35 16 43 21 M11 30 C22 25 36 25 47 29" stroke="#ff8a5c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M38 38 C38 34 42 32 44 34 C46 32 50 34 49 38 C48 41 44 43 44 43 C44 43 39 41 38 38 Z" fill="#ff4f9a" stroke="#4a2850" stroke-width="1.8"/>',
+  // a whole cooked crab, steaming
+  crabCooked: `<path d="M19 13 C18 9 21 7 19 3 M27 13 C26 9 29 7 27 3 M35 13 C34 9 37 7 35 3" fill="none" stroke="#c9b8d8" stroke-width="2.4" stroke-linecap="round"/>` + [-1, 1].map(sd => { const leg = `M${27 + sd * 13} 34 L${27 + sd * 22} 30 M${27 + sd * 13} 38 L${27 + sd * 22} 39 M${27 + sd * 12} 42 L${27 + sd * 19} 47`; return `<path d="${leg}" stroke="${INK}" stroke-width="5.5" stroke-linecap="round"/><path d="${leg}" stroke="#e8563c" stroke-width="2.4" stroke-linecap="round"/>`; }).join('') + `<path d="M15 30 C9 26 5 22 6 16 C9 15 12 17 13 20 C14 16 17 14 20 16 C19 21 18 26 20 29 Z" fill="#e8563c" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><path d="M39 30 C45 26 49 22 48 16 C45 15 42 17 41 20 C40 16 37 14 34 16 C35 21 36 26 34 29 Z" fill="#e8563c" stroke="${INK}" stroke-width="2.6" stroke-linejoin="round"/><ellipse cx="27" cy="37" rx="15" ry="10" fill="#ff6a4d" stroke="${INK}" stroke-width="3"/><path d="M16 35 C22 31 32 31 38 35" stroke="#ffb07a" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="22" cy="40" r="1.8" fill="${INK}"/><circle cx="32" cy="40" r="1.8" fill="${INK}"/>`,
   tea: '<path d="M21 12 C19 8 23 6 21 2 M31 12 C29 8 33 6 31 2" fill="none" stroke="#4a2850" stroke-width="2.2" stroke-linecap="round" opacity=".5"/><path d="M38 22 C48 21 49 34 37 35" fill="none" stroke="#4a2850" stroke-width="7"/><path d="M38 22 C48 21 49 34 37 35" fill="none" stroke="#fff" stroke-width="3"/><path d="M8 17 H42 L39 40 C38 45 33 47 25 47 C17 47 12 45 11 40 Z" fill="#fff" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M10 21 H40" stroke="#ffd98a" stroke-width="5"/><path d="' + starPath(25, 33, 8, 3.6) + '" fill="#ffe36b" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/>',
-  hide: '<path d="M9 18 C6 12 12 9 16 12 C20 7 34 7 38 12 C42 9 48 12 45 18 C49 24 47 34 43 38 C44 44 38 47 34 43 C30 47 24 47 20 43 C16 47 10 44 11 38 C7 34 5 24 9 18 Z" fill="#b88a66" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M19 20 C24 16 31 17 35 21 C33 26 26 28 20 25 Z" fill="#9cc77c" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="33" r="2.3" fill="#94705a"/><circle cx="33" cy="35" r="1.8" fill="#94705a"/>',
-  leather: '<path d="M8 14 H44 C46 14 47 15 47 17 V38 C47 40 46 41 44 41 H11 C9 41 8 40 8 38 Z" fill="#d9a36e" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M8 14 L14 20 L8 26" fill="#c58a52" stroke="#4a2850" stroke-width="2.4" stroke-linejoin="round"/><path d="M17 19 H42 M17 36 H42" stroke="#fff1e0" stroke-width="2.4" stroke-dasharray="3 3" stroke-linecap="round"/>',
+  // a stretched pelt: four leg tabs, so it reads as a hide even in solid black
+  hide: `<path d="M14 11 C19 14 23 14 27 12 C31 14 35 14 40 11 L48 5 L46 16 C44 21 44 27 46 31 L49 45 L39 40.5 C35 43.5 19 43.5 15 40.5 L5 45 L8 31 C10 27 10 21 8 16 L6 5 Z" fill="#b88a66" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M20 20 C25 16 31 17 35 21 C33 26 26 28 20 25 Z" fill="#9cc77c" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><circle cx="20" cy="33" r="2.3" fill="#94705a"/><circle cx="33" cy="35" r="1.8" fill="#94705a"/>`,
+  // the hide once dried: the same pelt, trimmed tidy and stitched round the edge
+  leather: `<path d="M13 10 C19 12.5 35 12.5 41 10 L46 8 L45 15 C43.5 21 43.5 29 45 35 L46.5 44 L40 42.5 C34 45 20 45 14 42.5 L7.5 44 L9 35 C10.5 29 10.5 21 9 15 L8 8 Z" fill="#d9a36e" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M14.5 16 C20 18 34 18 39.5 16 C38.5 24 38.5 30 39.5 37.5 C34 39.5 20 39.5 14.5 37.5 C15.5 30 15.5 24 14.5 16 Z" fill="none" stroke="#fff1e0" stroke-width="2.2" stroke-dasharray="3 3" stroke-linecap="round"/>`,
   bogMeat: '<path d="M33 25 L45 13" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M33 25 L45 13" stroke="#fff8e4" stroke-width="4" stroke-linecap="round"/><circle cx="45" cy="10" r="4" fill="#fff8e4" stroke="#4a2850" stroke-width="2.5"/><circle cx="48" cy="14" r="4" fill="#fff8e4" stroke="#4a2850" stroke-width="2.5"/><path d="M8 33 C5 21 17 14 28 18 C38 21 40 33 34 40 C27 47 11 45 8 33 Z" fill="#ff9ea6" stroke="#4a2850" stroke-width="3"/><path d="M14 30 C19 26 26 26 31 30" stroke="#fff0e6" stroke-width="3" fill="none" stroke-linecap="round"/>',
   bogCooked: '<path d="M33 25 L45 13" stroke="#4a2850" stroke-width="8" stroke-linecap="round"/><path d="M33 25 L45 13" stroke="#fff8e4" stroke-width="4" stroke-linecap="round"/><circle cx="45" cy="10" r="4" fill="#fff8e4" stroke="#4a2850" stroke-width="2.5"/><circle cx="48" cy="14" r="4" fill="#fff8e4" stroke="#4a2850" stroke-width="2.5"/><path d="M8 33 C5 21 17 14 28 18 C38 21 40 33 34 40 C27 47 11 45 8 33 Z" fill="#e0954f" stroke="#4a2850" stroke-width="3"/><path d="M13 28 L18 24 M18 34 L25 28 M24 39 L31 33" stroke="#a8613a" stroke-width="3" stroke-linecap="round"/><path d="M5 13 C4 9 7 8 6 4 M12 12 C11 8 14 7 13 3" fill="none" stroke="#4a2850" stroke-width="2" stroke-linecap="round" opacity=".45"/>',
   fang: '<path d="M18 46 C16 34 19 18 30 6 C34 18 37 32 34 46 C29 49 22 49 18 46 Z" fill="#fff8e4" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M25 40 C24 31 26 22 29 15" stroke="#e8d4b4" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M40 10 L42 15 L47 16 L42 18 L40 23 L38 18 L33 16 L38 15 Z" fill="#ffe14d" stroke="#4a2850" stroke-width="1.6" stroke-linejoin="round"/>',
@@ -3747,6 +3813,10 @@ function poseDoll(dt) {
   }
   if (doll.throwT > 0) { doll.throwT = Math.max(0, doll.throwT - dt); ra = -2.6 * Math.sin(doll.throwT / 0.3 * Math.PI); }
   doll.arms[0].rotation.x = ra;
+  // the tool in your hand: carried tilted up and forward, so its head stays off the ground (Brandon, Dec 21: the
+  // axe head dragged in the sand), and tipped down to its swinging angle while you swing or throw
+  const gripTo = swing.on || doll.throwT > 0 ? C.TOOL_SWING_TILT : -C.TOOL_CARRY_TILT;
+  doll.grip.rotation.x += (gripTo - doll.grip.rotation.x) * (1 - Math.exp(-dt * C.TOOL_TILT_EASE));
   doll.body.rotation.x = lean;
   doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
   doll.head.rotation.y = wl ? wl.turn : 0;
@@ -4333,11 +4403,9 @@ function stepPockets() {
 const handOvers = [];
 function handMesh(id) {
   const g = new THREE.Group();
-  if (id === 'axe' || id === 'pick') {
+  if (TOOL_HEADS[id]) { // the same head as its icon and the one in your hand, a bit bigger so it reads in the air
     const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 6), P.trunk, { line: 0.15 }); g.add(h);
-    const hd = id === 'axe' ? mesh(new THREE.BoxGeometry(0.07, 0.28, 0.2), P.fireAxe, { flat: true, line: 0.12 }) : mesh(new THREE.BoxGeometry(0.07, 0.07, 0.56), P.axe, { flat: true, line: 0.12 });
-    hd.position.set(0, 0.32, id === 'axe' ? 0.08 : 0); g.add(hd);
-    if (id === 'axe') { const e = mesh(new THREE.BoxGeometry(0.075, 0.05, 0.21), P.axe, { flat: true }); e.position.y = 0.16; hd.add(e); hd.position.z = 0.1; hd.rotation.x = Math.PI / 2; hd.position.y = 0.3; }
+    const hd = toolHead(id, 0.0095); hd.position.y = 0.3; g.add(hd);
   } else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
   return g;
 }
@@ -4965,7 +5033,7 @@ function frame(now) {
   const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016); last = now;
   stepSaves(now);
   if (document.hidden) return;
-  if (paused) { stepHud(); stepDex(now / 1000, dt); renderer.render(scene, camera); return; }
+  if (paused) { stepHud(); stepDex(now / 1000, dt); stepGallery(now / 1000); renderer.render(scene, camera); return; }
   introT += dt;
   if (L.tickClock(clock, dt)) newDay();
   stepSleep(dt); stepKo(dt); applySky();
@@ -4984,6 +5052,7 @@ function frame(now) {
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 60) c.position.x = -60; });
   renderer.render(scene, camera);
   onFrame(now);
+  if (galAtStart) { galAtStart = false; openGallery(); }
 }
 window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
@@ -4996,9 +5065,65 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   set crabPause(v) { crabPause = v; }, set crabRand(f) { mobRand.crab = f; }, newDay, layoutPebble,
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
-  mobs, bonkMob, mobOff, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
+  mobs, bonkMob, mobOff, holdTool, poseDoll, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
   openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
+
+/* ---------------- the item gallery (item art pass, Dec 21) ----------------
+   Every item's icon big, in solid black (the silhouette test: it has to read as its object with no colour) and
+   at quick-bar size, every action button, and each tool the way you hold it, turning. One screen, so the art can
+   be checked in one go on a phone. Open the game with ?gallery on the address (or #gallery). The world waits. */
+const galEl = $('gallery'), GAL_TOOLS = [['axe', 'Fire axe'], ['axe2', 'Sturdy axe'], ['pick', 'Ice pick'], ['gloves', 'Claw gloves']];
+let galAtStart = false, galOpen = false, galR = null, galScene = null, galCam = null, galW = 0, galH = 0;
+const galModels = [];
+function galCell(svg, name, cls) {
+  const c = document.createElement('div'); c.className = 'galcell' + (cls ? ' ' + cls : '');
+  c.innerHTML = `<div class="galbig">${svg}</div><div class="galside"><div class="galsil">${svg}</div><div class="galsmall">${svg}</div></div>`;
+  const n = document.createElement('b'); n.textContent = name; c.appendChild(n); return c;
+}
+function renderGallery() {
+  const grid = $('galgrid'), btns = $('galbtns'), tools = $('galtools');
+  if (grid.children.length) return;
+  const ids = [...new Set([...Object.keys(L.ITEMS), ...Object.keys(ITEM_SVG).filter(k => k !== 'crate')])];
+  ids.forEach(id => grid.appendChild(galCell(itemSvg(id), L.ITEMS[id] ? L.nameOf(id) : id, ITEM_SVG[id] ? '' : 'missing')));
+  Object.keys(ICONS).forEach(k => btns.appendChild(galCell('<svg viewBox="0 0 54 54" aria-hidden="true">' + ICONS[k] + '</svg>', LABEL[k] || k)));
+  GAL_TOOLS.forEach(([, nm]) => { const b = document.createElement('b'); b.textContent = nm; tools.appendChild(b); });
+}
+function galSetup() {
+  if (galR !== null) return !!galR;
+  try {
+    galR = new THREE.WebGLRenderer({ canvas: $('galcv'), antialias: true, alpha: true });
+    galR.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    galScene = new THREE.Scene();
+    galScene.add(new THREE.HemisphereLight(0xffffff, 0x9ab7a0, 0.75));
+    const key = new THREE.DirectionalLight(0xfff2dd, 0.8); key.position.set(2, 4, 3); galScene.add(key);
+    galCam = new THREE.PerspectiveCamera(30, 1, 0.1, 20); galCam.position.set(0, 0.15, 2.2); galCam.lookAt(0, 0.12, 0);
+    // the same builders as the tools in your hand and the ones handed to you
+    GAL_TOOLS.forEach(([id]) => { const g = new THREE.Group(); g.add(id === 'gloves' ? clawMitt(0.009) : handMesh(id)); if (id === 'gloves') g.children[0].position.set(-0.12, -0.18, 0); g.visible = false; galScene.add(g); galModels.push(g); });
+  } catch (e) { galR = false; }
+  return !!galR;
+}
+function openGallery() {
+  galOpen = true; paused = true; galEl.classList.remove('hide'); renderGallery(); galSetup();
+  log('gallery.open', {});
+}
+function closeGallery() { galOpen = false; galEl.classList.add('hide'); if (pauseEl.classList.contains('hide')) paused = false; }
+function stepGallery(tt) {
+  if (!galOpen || !galR) return;
+  const cv = $('galcv'), w = cv.clientWidth || 320, h = cv.clientHeight || 120;
+  if (w !== galW || h !== galH) { galW = w; galH = h; galR.setSize(w, h, false); }
+  const n = galModels.length, cw = w / n;
+  galCam.aspect = cw / h; galCam.updateProjectionMatrix();
+  if (galR.setScissorTest) galR.setScissorTest(true);
+  galModels.forEach((g, i) => {
+    galModels.forEach((o, k) => { o.visible = k === i; });
+    g.rotation.y = tt * 0.8 + i * 0.7;
+    if (galR.setViewport) { galR.setViewport(i * cw, 0, cw, h); galR.setScissor(i * cw, 0, cw, h); }
+    galR.render(galScene, galCam);
+  });
+  if (galR.setScissorTest) galR.setScissorTest(false);
+}
+$('galx').addEventListener('click', () => { Sfx.pop(2); closeGallery(); });
 
 /* ---------------- saves ----------------
    One save, in this phone's localStorage (src/main.ts reads and checks it; a bad one is discarded and logged).
@@ -5023,4 +5148,5 @@ function stepSaves(now) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 addEventListener('pagehide', () => { saveLocal(); });
 start(readLocal() || {});
+galAtStart = /[?&#]gallery\b/.test(location.search + location.hash); // opens once the first frame is drawn
 }

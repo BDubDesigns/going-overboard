@@ -130,6 +130,9 @@ The owner often starts and steers work from a phone, away from the laptop the ag
 - **FEATURES.md stays true.** It lists what a player can do right now, by system, written from the
   code. Any PR that adds, changes or removes something a player can do updates it in the same change.
   Read it before planning a feature, so you build on what's there instead of rebuilding it.
+- **Item art reads in silhouette.** Every item icon must read as its object in solid black at quick
+  bar size, and a held tool is the same outline as its icon (`TOOL_HEADS`, `toolIcon`, `toolHead` in
+  the legacy view). Check new art in the gallery (`?gallery`). (Brandon, Dec 21.)
 - **Tutorial pointers match what they point at.** The green ring takes the target's own shape
   (round for a round button, the same rounded box for a box) and never hides a label: the ring and
   arrow are see-through and the arrow stops short. One shared pointer, `src/view/coach.ts`, reads the

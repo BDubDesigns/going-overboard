@@ -42,7 +42,7 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
     geared: [
       'There you go. Armed and only slightly dangerous.',
       "Here's the trick: you never pick a tool. Walk up to a tree and the axe button pops up by itself. A rock, the pickaxe. A crab, your paws. Very polite island.",
-      'So. We build. Small steps. Chop down a tree for me: walk up to one and {act}.',
+      "Now let's take it for a test swing: walk up to a tree and {act}.",
     ],
     nudge: [
       "A tree. Any tree. Tall, green, very much not an iceberg. I'll wait.",

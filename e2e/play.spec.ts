@@ -236,3 +236,17 @@ test('a bad save is discarded: a new island, and the log says why', async ({ pag
   const discarded = posted[0]?.events.find((event) => event.type === 'save.discarded');
   expect(discarded?.data?.problems?.join()).toContain('inv');
 });
+
+test('the item gallery opens from ?gallery, with every item drawn', async ({ page }) => {
+  await page.goto('/?gallery');
+  await ready(page);
+  await expect(page.locator('#gallery')).toBeVisible();
+  const items = await ui<number>(page, `return Object.keys(L.ITEMS).length;`);
+  expect(items).toBeGreaterThan(20);
+  await expect(page.locator('#galgrid .galcell')).toHaveCount(items);
+  await expect(page.locator('#galgrid .galcell.missing')).toHaveCount(0);
+  await expect(page.locator('#galcv')).toBeVisible();
+  await expect(page.locator('#galtools b')).toHaveCount(4);
+  await page.locator('#galx').tap();
+  await expect(page.locator('#gallery')).toBeHidden();
+});

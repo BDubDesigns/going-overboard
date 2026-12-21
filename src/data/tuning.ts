@@ -108,6 +108,9 @@ export const tuning = {
   SURF_OUT: 1.6, // how far out in the sea (tiles) each one starts
   HAND_TIME: 0.55, // seconds a handed-over item takes to arc from the giver to you (then the New item card)
   GEARED_WAIT: 0.8, // seconds you see your axe land in its gear slot before the Gear page closes and he talks
+  TOOL_CARRY_TILT: 0.5, // radians the tool in your hand tips up and forward while you carry it (head off the ground)
+  TOOL_SWING_TILT: 0.785, // radians it tips down to while you swing it (the old fixed angle, a quarter turn / 2)
+  TOOL_TILT_EASE: 14, // how fast it moves between the two (higher is quicker)
   DOUBLE_TAP: 0.4, // seconds after a tap puts a tool on when a second tap on the same slot is part of a double-tap
   WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
   // The seeds the day's picks hash from (the same game day always gives the same island). Changing one
