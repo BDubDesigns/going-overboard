@@ -35,6 +35,18 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
   island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
   and the river bank stay clear, and a couple of trees stand near where you wake up.
 
+## The plaza
+
+- A while after the opening, Owliver comes over with the plaza sign (a New item card shows it) and a quest
+  pill: put up the plaza sign. Lose the sign and he carves you a spare when you chat.
+- Pick the sign in build mode and the plaza's whole 5x5 square shows on the grid in front of you: green tiles
+  are clear, red ones have something in the way (a standing tree, a rock with stone left, something you
+  built, the workbench, water or the dock). Tapping to place says what's in the way.
+- Chopped stumps and mined-out rocks count as clear (there's no shovel yet): the paving covers them for good.
+- Put the sign up and the square turns to paving round it. Owliver comes over to admire it.
+- Nothing else can be built on the plaza, and nothing grows on it (no sunrise saplings or glimmer rocks).
+- Pick the sign back up to move the plaza. It saves.
+
 ## Moving about
 
 - Walk by dragging on the left side of the screen (or WASD / arrow keys). One action button does whatever is

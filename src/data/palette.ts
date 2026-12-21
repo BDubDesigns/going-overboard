@@ -28,6 +28,8 @@ export const palette: GameDataInput['look']['palette'] = {
   crystal: 0xff9cd0,
   crystal2: 0xd7a8ff,
   plank: 0xd9a877,
+  pave: 0xf3e6cf, // the plaza's paving
+  pave2: 0xe6d3b5,
   post: 0x9a6b4a,
   fence: 0xfff1e0,
   bench: 0xe2b07e,

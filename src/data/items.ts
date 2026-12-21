@@ -80,6 +80,15 @@ export const catalog: GameDataInput['items']['catalog'] = {
     cost: { wood: 8, shellCracked: 2 },
     desc: 'Sleep through the night. Cracked shells make the headboard',
   },
+  // Owliver hands it to you (not on the workbench): put it up and the plaza fills the square round it
+  plazaSign: {
+    name: 'Plaza sign',
+    kind: 'place',
+    cat: 'outdoor',
+    block: 1,
+    cost: {},
+    desc: 'Put it up in a clear square and the plaza goes down round it',
+  },
   crown: {
     name: 'Flower crown',
     kind: 'wear',
@@ -182,6 +191,11 @@ export const items: GameDataInput['items']['items'] = {
   leather: { name: 'Leather', tier: 'drop' },
   bogCooked: { name: 'Bog roast', tier: 'food', eat: { heal: C.HEAL_BOG } },
   throne: { name: 'Throne', tier: 'one' },
+  plazaSign: {
+    name: 'Plaza sign',
+    tier: 'one',
+    about: 'Owliver carved it with his beak. Put it up and the plaza goes down round it.',
+  },
 };
 
 /* Sockets: named attach points on a body that gear snaps onto (no skeleton: everything is built from

@@ -102,8 +102,10 @@ export function boot(save, opts = {}) {
       f(now);
     }
   };
-  frame(opts.frames ?? 5);
   const ui = w.__ui;
+  // Owliver's plaza visit (a while after the opening) stays off unless a test is about it
+  if (!opts.plaza) ui.plazaOff = true;
+  frame(opts.frames ?? 5);
   return {
     w,
     ui,

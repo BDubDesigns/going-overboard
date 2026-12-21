@@ -384,6 +384,19 @@ export const avatarSchema = z.object({
     .min(1),
 });
 
+export const plazaSchema = z.object({
+  size: z.number().int().min(3),
+  sign: id,
+  wait: nonNeg,
+  ask: lines,
+  give: count,
+  again: lines,
+  built: lines,
+  pill: id,
+  build: z.object({ touch: id, keys: id }),
+  hint: z.object({ clear: id, water: id, move: id, keep: id }),
+});
+
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
  *  card. A step names its target by a key the view knows (`gearButton`, `gearSlot:axe`, ...). */
 export const tutorialSchema = z.object({
@@ -427,6 +440,8 @@ export const gameDataShape = z.object({
   avatar: avatarSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
+  /** The plaza and its sign (src/data/plaza.ts). */
+  plaza: plazaSchema,
 });
 
 /** The data as written in src/data (before validation). */

@@ -491,6 +491,15 @@ const LOOKS = {
     g.userData.glow = { gem, halo, pool };
     return g;
   },
+  // the plaza sign (Dec 21): a plank board on two posts with a gold star, facing the camera
+  plazaSign() {
+    const g = new THREE.Group();
+    [-0.48, 0.48].forEach(x => { const p = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.4, 7), P.bark, { flat: true, line: 0.12 }); p.position.set(x, 0.7, 0); g.add(p); });
+    const board = mesh(new THREE.BoxGeometry(1.45, 0.72, 0.1), P.wood, { flat: true, line: 0.06 }); board.position.y = 1.18; g.add(board);
+    const star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? 0.1 : 0.24; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, -Math.sin(a) * rr); }
+    const st = mesh(new THREE.ExtrudeGeometry(star, { depth: 0.05, bevelEnabled: false }), 0xffc93d, { flat: true, line: 0.15, cast: false }); st.position.set(0, 1.18, 0.05); g.add(st);
+    return g;
+  },
   // the shell chest: a wooden box with Clacker's shell as its lid, hinged at the back
   chest() {
     const g = new THREE.Group();
@@ -1605,6 +1614,8 @@ const LABEL = { talk: 'Talk', light: 'Campfire', cook: 'Cook', axe: 'Chop', pick
 // pictures of items, for the bar, the chest and the workbench
 const big = inner => '<g transform="translate(2 2) scale(1.47)">' + inner + '</g>';
 const ITEM_SVG = {
+  // Dec 21: the plaza sign Owliver hands you (a board on two posts with a star)
+  plazaSign: '<path d="M17 30 V49 M37 30 V49" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M17 30 V49 M37 30 V49" stroke="#c98a5a" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="9" width="42" height="23" rx="4" fill="#e8c08a" stroke="#4a2850" stroke-width="3"/><path d="M27 12.5 L29.6 17.8 L35.4 18.5 L31.2 22.4 L32.3 28 L27 25.2 L21.7 28 L22.8 22.4 L18.6 18.5 L24.4 17.8 Z" fill="#ffc93d" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/>',
   // toy 15: the Emperor's throne (a gift: carried in your bar, handed over by talking to him)
   throne: big('<path d="M8 30 V8 C8 3 26 3 26 8 V30" fill="#e2b07e" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 10 C11 6 23 6 23 10" fill="none" stroke="#f2b93b" stroke-width="2.5" stroke-linecap="round"/><circle cx="17" cy="12" r="2.6" fill="#ffb8d6" stroke="#4a2850" stroke-width="1.6"/><rect x="5" y="18" width="24" height="7" rx="2.5" fill="#c8324a" stroke="#4a2850" stroke-width="2.5"/><path d="M8 25 V31 M26 25 V31" stroke="#4a2850" stroke-width="3" stroke-linecap="round"/><path d="M4 31 H30" stroke="#4a2850" stroke-width="2.5" stroke-linecap="round"/>'),
   wood: big('<rect x="3" y="11" width="26" height="12" rx="6" fill="#c98a5a" stroke="#4a2850" stroke-width="2.5"/><ellipse cx="27" cy="17" rx="4" ry="6" fill="#f3d3a4" stroke="#4a2850" stroke-width="2.5"/><circle cx="27" cy="17" r="1.6" fill="#c98a5a"/>'),
@@ -1848,7 +1859,8 @@ function start(d) {
     if (p.cook && q.cook) p.cook = L.fireFrom(q.cook);
   });
   const hg = islands[0].g;
-  (d.grown || []).forEach(q => { if (L.groundOf(hg, q.c, q.r) === 'grass' && !L.isSolid(hg, q.c, q.r) && trees.filter(t => t.extra).length < C.EXTRA_TREES) addTree(q.c, q.r, q.young); });
+  plazaStart(d);
+  (d.grown || []).forEach(q => { if (L.groundOf(hg, q.c, q.r) === 'grass' && !L.isSolid(hg, q.c, q.r) && !inPlaza(q.c, q.r) && trees.filter(t => t.extra).length < C.EXTRA_TREES) addTree(q.c, q.r, q.young); });
   if (d.glimmer && L.groundOf(hg, d.glimmer.c, d.glimmer.r) === 'grass' && !L.isSolid(hg, d.glimmer.c, d.glimmer.r)) setGlimmer(d.glimmer, d.glimmer.left);
   (d.finds || []).slice(0, C.FINDS_MAX).forEach(q => { if (L.ITEMS[q.id] && islands[q.isl]) { const p = spawnDrop(q.id, +q.x, L.HEIGHT.sand + 0.25, +q.z, 0, 0, 0, q.isl | 0); p.find = true; } });
   (d.lost || []).slice(0, 60).forEach(q => { if (L.ITEMS[q.id] && islands[q.isl] && L.canStand(islands[q.isl].g, +q.x, +q.z, 0.2)) { const p = spawnDrop(q.id, +q.x, (L.heightAt(islands[q.isl].g, +q.x, +q.z) || 0.6) + 0.25, +q.z, 0, 0, 0, q.isl | 0); p.lost = true; p.n = Math.max(1, Math.min(L.capOf(q.id), q.n | 0 || 1)); } });
@@ -1875,7 +1887,7 @@ function start(d) {
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp, look: lookPicked ? Object.assign({}, look) : undefined,
     uni: { met: uni.met, name: uni.name }, blooms: blooms.map((b, i) => b.picked ? i : -1).filter(i => i >= 0), placed: placed.map(q => ({ id: q.id, isl: q.isl, c: q.c, r: q.r, store: q.store ? L.cloneSlots(q.store) : undefined, cook: q.cook ? L.fireSave(q.cook) : undefined })),
-    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed,
+    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed, plaza: plaza.step === 'asked' || plaza.step === 'built' ? { step: plaza.step, c: plaza.c, r: plaza.r } : undefined,
     grown: trees.filter(t => t.extra).map(t => ({ c: t.cell.c, r: t.cell.r, young: !!t.young })),
     glimmer: glimmer && glimmer.cell ? { c: glimmer.cell.c, r: glimmer.cell.r, left: glimmer.s.left } : null,
     finds: drops.filter(q => q.alive && q.find && !q.mag).map(q => ({ id: q.item, isl: q.isl, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })),
@@ -2156,7 +2168,7 @@ function islandNews() {
   const fits = (c, r) => {
     if (L.isSolid(g, c, r) || !awayFromYou(c, r) || crabOn(c, r)) return false;
     if (L.groundOf(g, c, r) === 'sand') return true; // shells lie on the sand; they don't block anything
-    if (!L.spaced(g, c, r) || isStart(g, c, r) || placedAt(0, c, r)) return false;
+    if (!L.spaced(g, c, r) || isStart(g, c, r) || placedAt(0, c, r) || inPlaza(c, r)) return false; // nothing grows on the plaza
     // a new tree or rock must never wall anything off or cut the way to the dock
     L.setSolid(g, c, r, true);
     const ok = L.reachCount(g, start.c, start.r) === before - 1 && !!L.path(g, start, I.dockCell);
@@ -3698,10 +3710,10 @@ const aimFill = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.8, T * 0.8), new TH
 aimEdge.rotation.x = aimFill.rotation.x = -Math.PI / 2; aimFill.position.y = 0.006; aimG.add(aimEdge, aimFill);
 const ghosts = {};
 function ghostOf(id) { if (!ghosts[id]) { ghosts[id] = makeLook(id, true); ghosts[id].visible = false; scene.add(ghosts[id]); } return ghosts[id]; }
-const WHY = { water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: 'Step back a little first', trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
+const WHY = { plaza: data.plaza.hint.keep, water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: 'Step back a little first', trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
 function stepBuild(dt, tt) {
   for (const id in ghosts) ghosts[id].visible = false;
-  build.sel = selId();
+  build.sel = selId(); build.plaza = false;
   for (const q of placed) {
     if (q.pop < 1) { q.pop = Math.min(1, q.pop + dt * 3.5); const k = q.pop; q.obj.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.22 - (1 - k) * (1 - k))); }
     else q.obj.scale.setScalar(1);
@@ -3712,11 +3724,14 @@ function stepBuild(dt, tt) {
       gl.pool.material.opacity = 0.03 + w * 0.03 + nk * 0.42; gl.pool.scale.setScalar(0.8 + nk * 0.9);
     }
   }
+  plazaAim.visible = false;
   if (!build.on || actor.mode !== 'walk' || actor.isl !== 0) { aimG.visible = false; build.cell = null; build.why = ''; build.here = null; return; }
   const I = islands[0], g = I.g, k = L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw), here = placedAt(0, k.c, k.r);
   let why;
   if (here) why = 'pick';
   else if (!build.sel) why = hasPlaceable() ? 'empty' : 'none';
+  else if (build.sel === PZ.sign) { aimPlaza(k, tt); return; } // the plaza: its whole square as an outline
+  else if (inPlaza(k.c, k.r)) why = 'plaza';
   else if (crabs.some(cr => cr.isl === 0 && cr.s.hp > 0 && L.cellAt(g, cr.x, cr.z).c === k.c && L.cellAt(g, cr.x, cr.z).r === k.r)) why = 'crab';
   else { const mk = L.cellAt(g, actor.pos.x, actor.pos.z); why = L.placeCheck(g, k.c, k.r, (L.CATALOG[build.sel] || {}).block || 1, { x: actor.pos.x, z: actor.pos.z, rr: actor.r }, I.onFoot(mk.c, mk.r) ? I.dockCell : null, g.marks.D); }
   build.cell = k; build.why = why; build.here = here;
@@ -3733,6 +3748,7 @@ function stepBuild(dt, tt) {
 }
 function buildAct() {
   if (!build.cell) return;
+  if (build.plaza) return actPlaza();
   if (build.why === 'pick') return pickUp(build.here);
   if (build.why === 'ok') return placeItem(build.sel, 0, build.cell.c, build.cell.r, true);
   Sfx.nope(); buzz(10); showHint(WHY[build.why] || "Can't build there", 2.2);
@@ -3761,12 +3777,130 @@ function pickUp(q) {
   if (q.cook && q.cook.list.length) { Sfx.nope(); buzz(10); showHint('Something is still cooking. Pick it up once it is done', 2.4); return false; }
   if (L.roomFor(bar, q.id) < 1) { fullT = -1e9; barFull('Your bar is full. Make room to pick that up'); return false; }
   scene.remove(q.obj); placed.splice(placed.indexOf(q), 1); L.setSolid(I.g, q.c, q.r, false);
+  if (q.id === PZ.sign && q.isl === 0) unpave(); // the plaza goes with its sign, to put up somewhere else
   gain(q.id, 1); fixSel();
   Sfx.lift(); buzz(12);
   popText('+1 ' + ((L.CATALOG[q.id] || {}).name || q.id), new THREE.Vector3(p.x, L.HEIGHT.grass + 1.6, p.z), false);
   for (let i = 0; i < 4; i++) spawn('puff', p.x + (Math.random() - 0.5), L.HEIGHT.grass + 0.2, p.z + (Math.random() - 0.5), 0, 0.7, 0, 0.5);
   relink(q.isl); renderBar();
   return true;
+}
+/* ---------------- the plaza (Brandon, Dec 19-20; built Dec 21) ----------------
+   A clear square (data.plaza.size) where castaways will gather: nobody builds on it and nothing grows on it.
+   After the opening, Owliver comes to you with the plaza sign. In build mode the sign shows the plaza's whole
+   square on the grid in front of you, each tile green when it's clear and red when something's in the way
+   (a standing tree, a rock, something you built, the workbench, water or the dock). Clear the red tiles, put
+   the sign up, and the square turns to paving round it. Stumps and mined-out rocks count as clear: the paving
+   covers them for good (there's no shovel yet). Pick the sign up again to move the plaza. */
+const PZ = data.plaza, PZ_HALF = Math.floor(PZ.size / 2);
+let plaza = { step: 'none', c: -1, r: -1 }, plazaWait = 0, plazaOff = false; // tests switch Owliver's visit off
+const plazaSet = new Set(), pavers = [];
+const inPlaza = (c, r) => plazaSet.has(c + ',' + r);
+const plazaSquare = (c, r) => { const out = []; for (let dr = -PZ_HALF; dr <= PZ_HALF; dr++) for (let dc = -PZ_HALF; dc <= PZ_HALF; dc++) out.push({ c: c + dc, r: r + dr }); return out; };
+const pzLine = l => gline(l).replace('{build}', touchy ? PZ.build.touch : PZ.build.keys);
+// why a tile can't be plaza ('' when it can)
+function plazaBlock(c, r) {
+  const I = home(), g = I.g, t = L.groundOf(g, c, r);
+  if (!t || t === 'dock' || !I.onFoot(c, r)) return 'water';
+  if ((g.marks.D || []).some(k => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) return 'dock';
+  const tr = trees.find(q => q.isl === 0 && q.cell.c === c && q.cell.r === r);
+  if (tr && tr.s.state === 'up') return 'tree';
+  const rk = rocks.find(q => q.isl === 0 && q.cell && q.cell.c === c && q.cell.r === r);
+  if (rk) return rk.s.left > 0 ? 'rock' : ''; // mined out counts as clear
+  const pq = placedAt(0, c, r); if (pq && pq.id !== PZ.sign) return 'thing';
+  if (!tr && !pq && L.isSolid(g, c, r)) return 'thing'; // the workbench, a hut
+  return '';
+}
+// the outline: one tile marker per square tile, mint when clear, pink when something's in the way
+const plazaAim = new THREE.Group(); plazaAim.visible = false; scene.add(plazaAim);
+const pzTiles = [];
+for (let i = 0; i < PZ.size * PZ.size; i++) {
+  const e = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.96, T * 0.96), new THREE.MeshBasicMaterial({ color: P.ink, transparent: true, opacity: 0.4, depthWrite: false }));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.82, T * 0.82), new THREE.MeshBasicMaterial({ color: 0xd7f4e3, transparent: true, opacity: 0.7, depthWrite: false }));
+  e.rotation.x = f.rotation.x = -Math.PI / 2; f.position.y = 0.006;
+  const t = new THREE.Group(); t.add(e, f); plazaAim.add(t); pzTiles.push({ t, f });
+}
+// the square's middle: its near edge is the tile in front of you
+function plazaCentre(front) {
+  const dx = Math.sin(actor.yaw), dz = Math.cos(actor.yaw), dc = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, dr = dc ? 0 : Math.sign(dz) || 1;
+  return { c: front.c + dc * PZ_HALF, r: front.r + dr * PZ_HALF };
+}
+function aimPlaza(front, tt) {
+  const g = home().g, k = plazaCentre(front), sq = plazaSquare(k.c, k.r), blocks = sq.map(q => plazaBlock(q.c, q.r));
+  tellOnce('plazaAim', PZ.hint.move, 4);
+  aimG.visible = false; plazaAim.visible = true; build.plaza = true; build.cell = k; build.here = null; build.blocks = blocks;
+  build.why = blocks.some(b => b === 'water' || b === 'dock') ? 'plazaWater' : blocks.some(b => b) ? 'plazaClear' : 'ok';
+  sq.forEach((q, i) => {
+    const p = L.center(g, q.c, q.r), gy = L.HEIGHT[L.groundOf(g, q.c, q.r)] || 0.08, pt = pzTiles[i];
+    pt.t.position.set(p.x, gy + 0.03, p.z);
+    pt.f.material.color.setHex(blocks[i] ? 0xff6b8a : 0xd7f4e3); pt.f.material.opacity = blocks[i] ? 0.75 : 0.55 + 0.15 * Math.sin(tt * 5);
+  });
+  const p = L.center(g, k.c, k.r), gy = L.HEIGHT[L.groundOf(g, k.c, k.r)];
+  if (gy) { const gh = ghostOf(PZ.sign); gh.visible = true; gh.position.set(p.x, gy, p.z); ghostMat.color.setHex(build.why === 'ok' ? 0xffffff : 0xff6b8a); ghostMat.opacity = 0.45 + 0.12 * Math.sin(tt * 5); }
+}
+// what's in the way, in words: "2 trees and a rock"
+function plazaWhat(blocks) {
+  const n = k => blocks.filter(b => b === k).length, out = [];
+  [['tree', 'a tree', 'trees'], ['rock', 'a rock', 'rocks'], ['thing', 'something you built', 'things you built']].forEach(([k, one, many]) => { const m = n(k); if (m) out.push(m === 1 ? one : m + ' ' + many); });
+  return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
+}
+function actPlaza() {
+  if (build.why === 'ok') { placePlaza(build.cell.c, build.cell.r, true); return; }
+  Sfx.nope(); buzz(10);
+  showHint(build.why === 'plazaWater' ? PZ.hint.water : PZ.hint.clear.replace('{what}', plazaWhat(build.blocks)), 2.6);
+}
+// the paving: a slab on every tile of the square; stumps under it go for good
+function pave(c, r) {
+  unpave(); const I = home(), g = I.g;
+  plazaSquare(c, r).forEach((q, i) => {
+    plazaSet.add(q.c + ',' + q.r);
+    const t = trees.find(x => x.isl === 0 && x.cell.c === q.c && x.cell.r === q.r && x.s.state !== 'up');
+    if (t) { scene.remove(t.root); trees.splice(trees.indexOf(t), 1); L.setSolid(g, q.c, q.r, false); }
+    const rk = rocks.find(x => x.isl === 0 && x.cell && x.cell.c === q.c && x.cell.r === q.r && x.s.left <= 0);
+    if (rk && rk === glimmer) setGlimmer(null); else if (rk) { rk.cell = null; rk.root.visible = false; rocks.splice(rocks.indexOf(rk), 1); L.setSolid(g, q.c, q.r, false); }
+    const p = L.center(g, q.c, q.r), gy = L.HEIGHT[L.groundOf(g, q.c, q.r)] || L.HEIGHT.grass;
+    const slab = mesh(new THREE.BoxGeometry(T * 0.94, 0.06, T * 0.94), (q.c + q.r) % 2 ? P.pave : P.pave2, { flat: true, cast: false, recv: true, line: 0.03 });
+    slab.position.set(p.x, gy + 0.03, p.z); scene.add(slab); pavers.push(slab);
+  });
+}
+function unpave() { pavers.forEach(m => scene.remove(m)); pavers.length = 0; plazaSet.clear(); if (plaza.step === 'built') { plaza.step = 'asked'; plaza.c = plaza.r = -1; } }
+function placePlaza(c, r, juice) {
+  const q = placeItem(PZ.sign, 0, c, r, juice);
+  pave(c, r); const first = plaza.step !== 'built' && !plaza.once;
+  plaza.step = 'built'; plaza.c = c; plaza.r = r; plaza.once = true;
+  if (juice) {
+    log('plaza.built', { c, r }); Sfx.ding(); buzz([10, 40, 10]); shake = Math.min(1, shake + 0.25);
+    const p = L.center(home().g, c, r);
+    for (let i = 0; i < 16; i++) spawn('star', p.x + (Math.random() - 0.5) * T * PZ.size * 0.8, L.HEIGHT.grass + 0.4, p.z + (Math.random() - 0.5) * T * PZ.size * 0.8, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.8);
+    setBuild(false);
+    if (first) plazaTalk(PZ.built);
+  }
+  return q;
+}
+// Owliver comes over to say it (the job, a spare sign, or well done), then goes home
+function plazaTalk(lines, give) {
+  const b = besideYou();
+  npcGo(gd, b.x, b.z, () => {
+    if (talkOn()) { if (plaza.step === 'coming') plaza.step = 'none'; return; } // busy: he'll come back
+    faceEachOther(gd); Sfx.hoot();
+    startTalk(lines.map(pzLine), { who: gd, give, end: () => { if (plaza.step === 'coming') plaza.step = 'asked'; if (gd.home) npcGo(gd, gd.home.x, gd.home.z, () => { gd.yaw = 0; }); } });
+  });
+}
+const signOut = () => owned(PZ.sign) || placed.some(q => q.id === PZ.sign);
+function stepPlaza(dt) {
+  if (plazaOff || intro.step !== 'done' || plaza.step !== 'none' || !castCalm() || castNews || npcBusy(gd) || actor.mode !== 'walk') { plazaWait = 0; return; }
+  plazaWait += dt;
+  if (plazaWait >= PZ.wait) { plazaWait = 0; plaza.step = 'coming'; plazaTalk(PZ.ask, { line: PZ.give, item: PZ.sign, to: 'bar' }); }
+}
+// load: a plaza that was put up comes back with its sign (the sign is with the other things you put down)
+function plazaStart(d) {
+  const z = d.plaza; if (!z) return;
+  plaza.step = z.step === 'built' ? 'built' : 'asked'; plaza.once = z.step === 'built';
+  if (plaza.step === 'built') {
+    if (!placed.some(q => q.id === PZ.sign && q.isl === 0 && q.c === z.c && q.r === z.r)) { plaza.step = 'asked'; return; }
+    plazaSquare(z.c, z.r).forEach(q => clearWild(q.c, q.r)); // an island saved before seeds: the plaza wins
+    pave(z.c, z.r); plaza.step = 'built'; plaza.c = z.c; plaza.r = z.r;
+  }
 }
 function relink(isl) { const f = fenceAt(isl); placed.forEach(q => { if (q.isl === isl && q.obj.userData.rails) setLinks(q.obj, L.links(q.c, q.r, f)); }); }
 
@@ -4514,7 +4648,8 @@ function handMesh(id) {
   if (TOOL_HEADS[id]) { // the same head as its icon and the one in your hand, a bit bigger so it reads in the air
     const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 6), P.trunk, { line: 0.15 }); g.add(h);
     const hd = toolHead(id, 0.0095); hd.position.y = 0.3; g.add(hd);
-  } else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
+  } else if (LOOKS[id]) { const o = makeLook(id); o.scale.setScalar(0.45); o.position.y = -0.3; g.add(o); } // something to put up, shrunk
+  else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
   return g;
 }
 function startHandOver(h) {
@@ -4666,6 +4801,7 @@ function chatGuide(n = gd) {
   faceEachOther(gd);
   if (intro.step === 'gear') { const h = guideData().hello; startTalk([h[h.length - 1]]); return; }
   if (intro.step === 'job') { startTalk([guideData().nudge[gd.idleI++ % guideData().nudge.length]]); return; }
+  if (plaza.step === 'asked' && !signOut()) { startTalk(PZ.again.map(pzLine), { give: { line: 0, item: PZ.sign, to: 'bar' } }); return; } // a spare sign
   const idle = L.castLines('owliver', 'idle', L.castHere(cast)); startTalk([idle[gd.idleI++ % idle.length]]);
 }
 // returns true when the opening (or a chat) used the tap or key
@@ -4787,7 +4923,7 @@ function findHutSpot() {
   const me = L.cellAt(g, actor.pos.x, actor.pos.z), gh = gd.home ? L.cellAt(g, gd.home.x, gd.home.z) : null;
   let best = null, bs = 1e9;
   for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
-    if (L.groundOf(g, c, r) !== 'grass' || !I.onFoot(c, r) || L.isSolid(g, c, r) || placedAt(0, c, r) || !L.spaced(g, c, r) || isStart(g, c, r)) continue;
+    if (L.groundOf(g, c, r) !== 'grass' || !I.onFoot(c, r) || L.isSolid(g, c, r) || placedAt(0, c, r) || !L.spaced(g, c, r) || isStart(g, c, r) || inPlaza(c, r) || inPlaza(c, r + 1)) continue;
     if (!L.walkTile(g, c, r + 1) || L.groundOf(g, c, r + 1) !== 'grass' || placedAt(0, c, r + 1) || !I.onFoot(c, r + 1)) continue;
     if (dock.some(k => Math.abs(k.c - c) + Math.abs(k.r - r) < 4)) continue;
     if (Math.abs(me.c - c) <= 1 && Math.abs(me.r - r) <= 1) continue;
@@ -4938,6 +5074,7 @@ function stepCastLife(n, dt) {
 function castPill() {
   if (intro.step !== 'done') return;
   const id = Object.keys(cast).find(k => cast[k].at !== 'home');
+  if (!id && plaza.step === 'asked') { setPill(PZ.sign, PZ.pill, '0/1'); return; } // the plaza job
   if (!id) { if (pillKey) hidePill(); return; }
   const s = cast[id], q = L.castQuest(id);
   if (s.at === 'beach') setPill('talk', 'Meet the new castaway', '');
@@ -5160,7 +5297,7 @@ function frame(now) {
       Sfx.whoosh();
     }
   }
-  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCast(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
+  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCast(dt); stepPlaza(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
   const tt = now / 1000;
   foamMat.opacity = (0.45 + Math.sin(tt * 0.9) * 0.18) * (0.5 + 0.5 * skyNow.day);
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 60) c.position.x = -60; });
@@ -5168,7 +5305,7 @@ function frame(now) {
   onFrame(now);
   if (galAtStart) { galAtStart = false; openGallery(); }
 }
-window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,
@@ -5180,7 +5317,7 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
   mobs, bonkMob, mobOff, holdTool, poseDoll, look, get lookOpen() { return lookOpen; }, get lookPicked() { return lookPicked; }, openLook, finishLook, pickLook, dressLook, makeDoll, get editHold() { return editHold; }, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
-  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, homeSeed, clearWild, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
+  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, homeSeed, clearWild, get plaza() { return plaza; }, set plazaOff(v) { plazaOff = v; }, plazaSet, inPlaza, plazaBlock, plazaCentre, placePlaza, plazaSquare, stepPlaza, get plazaWait() { return plazaWait; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
 
 /* ---------------- your look: the editor ----------------

@@ -90,6 +90,8 @@ export const saveSchema = z
     isl: nat,
     /** The home island's seed: its trees, rocks and flowers (src/core/rules.ts homeMap). */
     seed: int.positive(),
+    /** The plaza (src/data/plaza.ts): its sign handed over, or put up with the square round (c,r). */
+    plaza: z.strictObject({ step: z.enum(['asked', 'built']), c: int, r: int }),
     day: int.min(1),
     t: z.number().min(0),
     grown: z.array(z.strictObject({ c: int, r: int, young: z.boolean() })),
