@@ -10,9 +10,11 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 - Wash up facedown on the home island's beach with nothing at all. Little birds poke about, one pecking the
   back of your head. Taps do nothing for the first 3 seconds, then a tap wakes you.
-- Get up slowly: turn your head, scare the birds off, push up onto hands and knees, cough up sand, stand.
-- On a brand new island, on hands and knees you lift your face and pick your look before you stand: skin tone,
-  hair style (bun, short, bob, pigtails) and colour, eyes, nose and mouth. Each pick shows on your face at once.
+- Get up slowly: turn your head to the camera and shake it in the sand (that scares the birds off), push up
+  onto hands and knees (knees and shins on the sand), cough up sand, stand.
+- On a brand new island, still lying there with your cheek on the sand, the camera closes in on your face and
+  you pick your look before you get up: skin tone, hair style (bun, short, bob, pigtails) and colour, eyes, nose
+  and mouth. Each pick shows on your face at once, with a little head shake.
 - John Owliver flies in and says hello. He tosses you the red fire axe (a New item card shows it).
 - The tutorial pointer rings the quick bar while he talks about it, then the Gear button while he tells you
   to tap it. Tapping Gear then ends the talk and opens the Gear page.
