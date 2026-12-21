@@ -241,7 +241,9 @@ test('the item gallery opens from ?gallery, with every item drawn', async ({ pag
   await page.goto('/?gallery');
   await ready(page);
   await expect(page.locator('#gallery')).toBeVisible();
-  expect(await page.locator('#galgrid .galcell').count()).toBeGreaterThan(30);
+  const items = await ui<number>(page, `return Object.keys(L.ITEMS).length;`);
+  expect(items).toBeGreaterThan(20);
+  await expect(page.locator('#galgrid .galcell')).toHaveCount(items);
   await expect(page.locator('#galgrid .galcell.missing')).toHaveCount(0);
   await expect(page.locator('#galcv')).toBeVisible();
   await expect(page.locator('#galtools b')).toHaveCount(4);
