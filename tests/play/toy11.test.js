@@ -174,7 +174,7 @@ assert(ui.talk&&ui.talk.lines[1]===L.GUIDES.owliver.geared[1]&&/pops up by itsel
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
 assert(!ui.talk&&ui.intro.step==='job','the job starts');
 assert(L.equipped(ui.kit,'axe')==='axe'&&!L.equipped(ui.kit,'pick')&&!L.countOf(ui.bar,'axe'),'the fire axe is on, and only that');
-assert(ui.doll.axeHead.visible&&ui.doll.axeHead.material.color.getHex()===data.look.palette.fireAxe,'the red fire axe in your hand');
+assert(ui.doll.axeHead.visible&&ui.doll.axeHead.userData.paint.material.color.getHex()===data.look.palette.fireAxe&&ui.doll.axeHead.userData.id==='axe','the red fire axe in your hand, its head the icon\'s own outline');
 const job=doc.getElementById('job');assert(!job.classList.contains('hide')&&/Chop down a tree/.test(job.textContent)&&/0\/1/.test(job.textContent),'the job shows');
 assert(pb.classList.contains('hide'),'still no phone');
 // chat while on the job: a nudge

@@ -47,6 +47,10 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 ## Gear (tools on your body)
 
+- Each tool you hold is the same shape as its icon: the fire axe has a red head, a steel edge and a pick spike;
+  the sturdy axe a stone head with a crystal stud; the ice pick a curved steel head; claw gloves are crab
+  pincers.
+
 - Four gear slots: Axe, Pickaxe, Weapon, Armor. Walk up to something and the right tool comes out by itself.
 - Open Gear (top right) to put tools on or take them off: tap or double-tap a tool in your bar, hold and drag
   it to its slot, or tap a gear slot to take a tool off.
@@ -132,4 +136,6 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - First-time tips show once each, at a quiet moment; tap one to hide it.
 - Autosave to this phone every few seconds when something changed, and when you leave. A save that doesn't
   fit the game is discarded and logged.
+- The item gallery: open the game with `?gallery` on the address (or `#gallery`) to see every item's picture
+  big, in solid black and small, every action button, and each tool as you hold it, turning. For checking art.
 - A hidden grown-ups' menu (a corner tap pattern) sends playtest logs and shows a code to quote.
