@@ -83,7 +83,16 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
       issue(['wake', 'keys', i, 't'], 'keys start at 0 and go forward in time');
   });
   const end = wake.keys[wake.keys.length - 1];
-  if (end && (end.lean !== 0 || end.y !== 0 || end.arms !== 0 || end.legs !== 0 || end.turn !== 0))
+  if (
+    end &&
+    (end.lean !== 0 ||
+      end.y !== 0 ||
+      end.arms !== 0 ||
+      end.legs !== 0 ||
+      end.knees !== 0 ||
+      end.spread !== 0 ||
+      end.turn !== 0)
+  )
     issue(['wake', 'keys'], 'the last pose is standing upright (all zeros)');
   if (end && end.t > wake.doneAt)
     issue(['wake', 'doneAt'], 'control comes back after the last pose');

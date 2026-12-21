@@ -1197,9 +1197,11 @@ function makeDoll() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const sphere = (r, c, sx = 1, sy = 1, sz = 1, line = 0.06) => { const m = mesh(new THREE.SphereGeometry(r, 16, 12), c, { line }); m.scale.set(sx, sy, sz); return m; };
   const limb = (len, r, c) => { const g = new THREE.Group(); const m = mesh(new THREE.CylinderGeometry(r, r * 0.9, len, 8), c, { line: 0.12 }); m.position.y = -len / 2; g.add(m); return g; };
+  // each leg is a thigh with a shin at the knee (userData.shin), so you can kneel; walking only swings the thigh
   const legs = [-0.11, 0.11].map(x => {
-    const g = limb(0.3, 0.075, P.pants); g.position.set(x, 0.4, 0);
-    const shoe = sphere(0.085, P.shoes, 1, 0.75, 1.3); shoe.position.set(0, -0.32, 0.03); g.add(shoe);
+    const g = limb(0.16, 0.075, P.pants); g.position.set(x, 0.4, 0);
+    const shin = limb(0.16, 0.072, P.pants); shin.position.y = -0.15; g.add(shin); g.userData.shin = shin;
+    const shoe = sphere(0.085, P.shoes, 1, 0.75, 1.3); shoe.position.set(0, -0.17, 0.03); shin.add(shoe);
     body.add(g); return g;
   });
   const torso = sphere(0.24, P.shirt, 1, 1.05, 0.82); torso.position.y = 0.56; body.add(torso);
@@ -3859,6 +3861,7 @@ function poseDoll(dt) {
   doll.root.rotation.set(0, actor.yaw, 0);
   const w = doll.walk, s = Math.sin(doll.stride);
   doll.legs[0].rotation.set(s * 0.7 * w, 0, 0); doll.legs[1].rotation.set(-s * 0.7 * w, 0, 0);
+  doll.legs.forEach(l => { l.userData.shin.rotation.x = 0; });
   doll.body.position.y = Math.abs(Math.cos(doll.stride)) * 0.06 * w;
   doll.body.rotation.z = s * 0.04 * w;
   if (actor.mode === 'sail') { doll.legs[0].rotation.x = doll.legs[1].rotation.x = -1.3; doll.body.position.y = -0.18; }
@@ -3877,9 +3880,11 @@ function poseDoll(dt) {
   if (wl) {
     lean = wl.lean; ra = wl.arms; doll.arms[1].rotation.x = wl.arms; doll.root.position.y += wl.y;
     doll.legs[0].rotation.x = doll.legs[1].rotation.x = wl.legs; doll.body.rotation.z = wl.tilt;
+    doll.legs.forEach(l => { l.userData.shin.rotation.x = wl.knees; }); // kneeling: the shins fold back flat on the sand
   }
   if (doll.throwT > 0) { doll.throwT = Math.max(0, doll.throwT - dt); ra = -2.6 * Math.sin(doll.throwT / 0.3 * Math.PI); }
   doll.arms[0].rotation.x = ra;
+  doll.arms[0].rotation.z = wl ? -wl.spread : 0; doll.arms[1].rotation.z = wl ? wl.spread : 0;
   // the tool in your hand: carried tilted up and forward, so its head stays off the ground (Brandon, Dec 21: the
   // axe head dragged in the sand), and tipped down to its swinging angle while you swing or throw
   const gripTo = swing.on || doll.throwT > 0 ? C.TOOL_SWING_TILT : -C.TOOL_CARRY_TILT;
@@ -4063,16 +4068,25 @@ function updateButton() {
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let rideK = 0, wakeK = 0; const CAM_WAKE = new THREE.Vector3(0, C.WAKE_CAM_UP, C.WAKE_CAM_BACK), camFocus = new THREE.Vector3(); const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
 const CAM_WALK = new THREE.Vector3(0, 11.5, 11.5), CAM_DOCK = new THREE.Vector3(0, 13, 14), CAM_SEA = new THREE.Vector3(6, 12, 15);
+const camUpTo = new THREE.Vector3(0, 1, 0);
 function stepCamera(dt) {
   if (voyage && voyage.cam) {
     camPos.lerp(voyage.cam.pos, Math.min(1, dt * 2.5)); camLook.lerp(voyage.cam.look, Math.min(1, dt * 2.5));
   } else if (voyage) {
     camPos.copy(boat.g.position).add(CAM_SEA); camLook.copy(boat.g.position);
   } else if (lookOpen) { // picking your look: in front of your face, with your face in the top half (the editor fills the bottom)
-    const hp = new THREE.Vector3(), q = new THREE.Quaternion(); doll.head.getWorldPosition(hp); doll.head.getWorldQuaternion(q);
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q); fwd.y = Math.max(-0.2, fwd.y); fwd.normalize();
-    camPos.lerp(hp.clone().addScaledVector(fwd, C.LOOK_CAM_DIST).add(new THREE.Vector3(0, C.LOOK_CAM_UP, 0)), Math.min(1, dt * 4));
-    camLook.lerp(hp.clone().add(new THREE.Vector3(0, -C.LOOK_CAM_DROP, 0)), Math.min(1, dt * 4));
+    // lying on the beach: it zooms in along the close-up's own line to your face (cheek on the sand); from the
+    // Menu, standing: straight in front of you. Either way it looks a little past your face toward the bottom of
+    // the screen, so your face sits in the top half.
+    const hp = new THREE.Vector3(), hq = new THREE.Quaternion(); doll.head.getWorldPosition(hp); doll.head.getWorldQuaternion(hq);
+    const faceDir = new THREE.Vector3(0, 0, 1).applyQuaternion(hq), headUp = new THREE.Vector3(0, 1, 0).applyQuaternion(hq);
+    // lying down, cheek on the sand: the camera comes down beside your face, a little above it, and rolls part of
+    // the way with your head so your face reads (camUp); standing: straight in front of you
+    const d = (lookFrom === 'wake' ? faceDir.clone().add(new THREE.Vector3(0, C.LOOK_CAM_ABOVE, 0)) : new THREE.Vector3(Math.sin(actor.yaw), C.LOOK_CAM_UP, Math.cos(actor.yaw))).normalize();
+    camUpTo.set(0, 1, 0); if (lookFrom === 'wake') camUpTo.lerp(headUp.addScaledVector(d, -headUp.dot(d)).normalize(), C.LOOK_CAM_ROLL).normalize();
+    const upPerp = camUpTo.clone().addScaledVector(d, -camUpTo.dot(d)).normalize();
+    camPos.lerp(hp.clone().addScaledVector(d, C.LOOK_CAM_DIST), Math.min(1, dt * 4));
+    camLook.lerp(hp.clone().addScaledVector(upPerp, -C.LOOK_CAM_DROP), Math.min(1, dt * 4));
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
@@ -4083,6 +4097,8 @@ function stepCamera(dt) {
     camLook.lerp(camFocus.clone().add(new THREE.Vector3(0, 0.6 - 0.35 * wakeK, 0)), Math.min(1, dt * 6));
   }
   camera.position.copy(camPos);
+  if (!lookOpen) camUpTo.set(0, 1, 0);
+  camera.up.lerp(camUpTo, Math.min(1, dt * 4)).normalize(); // level again once you're done picking
   const amp = (reduced ? 0.06 : 0.28) * shake * shake;
   camera.position.x += (Math.random() - 0.5) * amp; camera.position.y += (Math.random() - 0.5) * amp; camera.position.z += (Math.random() - 0.5) * amp;
   camera.lookAt(camLook);
@@ -5047,12 +5063,13 @@ const ease = k => k * k * (3 - 2 * k);
 function wakePose() {
   if (intro.step !== 'wake') return null;
   const K = W.keys;
-  if (upT < 0) { const p = K[0]; return { lean: p.lean, y: 0.02 * Math.sin(introT * 1.6) + 0.02, arms: p.arms, legs: p.legs, turn: p.turn, nod: 0, tilt: 0 }; }
+  if (upT < 0) { const p = K[0]; return { lean: p.lean, y: 0.02 * Math.sin(introT * 1.6) + 0.02, arms: p.arms, legs: p.legs, knees: p.knees, spread: p.spread, turn: p.turn, nod: 0, tilt: 0 }; }
   let i = 0; while (i < K.length - 2 && upT >= K[i + 1].t) i++;
   const a = K[i], b = K[i + 1], k = ease(Math.max(0, Math.min(1, (upT - a.t) / (b.t - a.t))));
   const mix = f => a[f] + (b[f] - a[f]) * k;
-  const out = { lean: mix('lean'), y: mix('y') + 0.02 * (1 - Math.min(1, upT / K[1].t)), arms: mix('arms'), legs: mix('legs'), turn: mix('turn'), nod: 0, tilt: 0 };
-  for (const c of W.coughs) { const u = (upT - c) / W.cough.secs; if (u > 0 && u < 1) { const j = Math.sin(u * Math.PI); out.lean += W.cough.lean * j; out.nod += W.cough.head * j; out.y -= 0.02 * j; } }
+  const out = { lean: mix('lean'), y: mix('y') + 0.02 * (1 - Math.min(1, upT / K[1].t)), arms: mix('arms'), legs: mix('legs'), knees: mix('knees'), spread: mix('spread'), turn: mix('turn'), nod: 0, tilt: 0 };
+  { const H = W.headShake, u = (upT - H.at) / H.secs; if (u > 0 && u < 1) out.turn += Math.sin(u * Math.PI * 2 * H.times) * H.amp * Math.sin(u * Math.PI); } // shaking the sand off, side to side
+  for (const c of W.coughs) { const u = (upT - c) / W.cough.secs; if (u > 0 && u < 1) { const j = Math.sin(u * Math.PI); out.lean += W.cough.lean * j; out.arms += W.cough.lean * j; out.nod += W.cough.head * j; out.y += 0.02 * j; } }
   if (liftK > 0) out.nod -= W.edit.lift * ease(liftK); // your face up off the sand while you pick your look
   const sh = (upT - W.shake.at) / W.shake.secs; if (sh > 0 && sh < 1) out.tilt = Math.sin(sh * Math.PI * 2 * W.shake.times) * W.shake.tilt * (1 - sh);
   return out;

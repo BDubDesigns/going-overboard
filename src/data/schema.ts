@@ -316,10 +316,16 @@ const wakePose = z.object({
   y: nonNeg,
   arms: z.number(),
   legs: z.number(),
+  /** the shins fold back at the knee (0 straight; about 1.5 kneeling, shins flat on the sand) */
+  knees: z.number(),
+  /** the arms swing out sideways (lying there, so a hand isn't in front of your face) */
+  spread: z.number(),
   turn: z.number(),
 });
 export const wakeSchema = z.object({
   keys: z.array(wakePose).min(2),
+  /** Lying there with your head turned: a shake of the head, side to side (radians either way). */
+  headShake: z.object({ at: nonNeg, secs: positive, amp: nonNeg, times: count }),
   birdsAt: nonNeg,
   camOutAt: nonNeg,
   coughs: z.array(nonNeg),

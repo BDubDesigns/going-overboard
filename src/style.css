@@ -421,3 +421,4 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .lchip.on{outline:3.5px solid #3ddc84;outline-offset:2px}
 .lchip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 #lookok{margin-top:8px}
+#hint:empty{display:none}
