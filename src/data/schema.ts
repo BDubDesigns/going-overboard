@@ -348,6 +348,7 @@ const facePart = z.object({
 });
 const swatch = z.object({ id, name: id, color: z.number().int().min(0) });
 const lookPick = z.object({ skin: id, hair: id, hairColor: id, eyes: id, nose: id, mouth: id });
+const lookPart = z.enum(['skin', 'hair', 'hairColor', 'eyes', 'nose', 'mouth']);
 export const avatarSchema = z.object({
   unit: positive,
   at: z.object({
@@ -362,6 +363,10 @@ export const avatarSchema = z.object({
   noses: z.array(facePart).min(1),
   mouths: z.array(facePart).min(1),
   start: lookPick,
+  /** The picker's tabs, left to right; each shows one row of choices per part (every part on exactly one tab). */
+  tabs: z
+    .array(z.object({ label: id, parts: z.array(z.object({ part: lookPart, label: id })).min(1) }))
+    .min(1),
 });
 
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"

@@ -14,7 +14,8 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
   onto hands and knees (knees and shins on the sand), cough up sand, stand.
 - On a brand new island, still lying there with your cheek on the sand, the camera closes in on your face and
   you pick your look before you get up: skin tone, hair style (bun, short, bob, pigtails) and colour, eyes, nose
-  and mouth. Each pick shows on your face at once, with a little head shake.
+  and mouth. The picker is a short panel: a row of tabs (Skin, Hair, Eyes, Nose, Mouth) and the choices for the
+  tab you're on; your whole face shows above it. Each pick shows on your face at once, with a little head shake.
 - John Owliver flies in and says hello. He tosses you the red fire axe (a New item card shows it).
 - The tutorial pointer rings the quick bar while he talks about it, then the Gear button while he tells you
   to tap it. Tapping Gear then ends the talk and opens the Gear page.

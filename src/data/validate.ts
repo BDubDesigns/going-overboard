@@ -118,6 +118,10 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (!ids.includes(avatar.start[k as keyof typeof lists]))
       issue(['avatar', 'start', k], `no ${k} "${avatar.start[k as keyof typeof lists]}"`);
   }
+  const onTabs = avatar.tabs.flatMap((t) => t.parts.map((r) => r.part));
+  for (const k of Object.keys(lists))
+    if (onTabs.filter((p) => p === k).length !== 1)
+      issue(['avatar', 'tabs'], `${k} has to be on exactly one tab`);
   for (const part of ['eyes', 'noses', 'mouths'] as const)
     avatar[part].forEach((o, i) => {
       o.shapes.forEach((sh, j) => {

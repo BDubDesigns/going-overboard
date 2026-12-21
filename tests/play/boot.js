@@ -9,6 +9,7 @@ import { readSave } from '../../src/core/save';
 import { loadGameData } from '../../src/data';
 import { createCoach } from '../../src/view/coach';
 import { createItemCard } from '../../src/view/itemCard';
+import { createLookPicker } from '../../src/view/lookPicker';
 
 export const data = loadGameData();
 const root = new URL('../../', import.meta.url);
@@ -87,6 +88,7 @@ export function boot(save, opts = {}) {
     store,
     createCoach,
     createItemCard,
+    createLookPicker,
     log: (name, values) => logs.push({ name, values }),
     onFrame: () => {},
   });

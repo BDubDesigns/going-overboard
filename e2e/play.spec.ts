@@ -78,9 +78,16 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
   await page.touchscreen.tap(200, 450);
   // on hands and knees you lift your face and pick your look: tap a few, then That's me!
   await expect(page.locator('#looked')).toBeVisible({ timeout: 20_000 });
+  // a short picker (tabs, then the tab's choices), so your face shows above it
+  const box = await page.locator('#looked').boundingBox();
+  const vh = page.viewportSize()?.height ?? 1;
+  expect(box && box.height / vh).toBeLessThan(0.4);
+  await page.locator('.lp-tab', { hasText: 'Hair' }).tap();
   await page.locator('.lchip[data-k="hair"][data-id="pigtails"]').tap();
-  await page.locator('.lchip[data-k="eyes"][data-id="sparkle"]').tap();
   await expect(page.locator('.lchip[data-k="hair"][data-id="pigtails"]')).toHaveClass(/on/);
+  await page.locator('.lp-tab', { hasText: 'Eyes' }).tap();
+  await page.locator('.lchip[data-k="eyes"][data-id="sparkle"]').tap();
+  await expect(page.locator('.lchip[data-k="eyes"][data-id="sparkle"]')).toHaveClass(/on/);
   await page.locator('#lookok').tap();
   await expect(page.locator('#looked')).toBeHidden();
   expect(await ui<string>(page, `return u.look.hair + ' ' + u.look.eyes;`)).toBe(

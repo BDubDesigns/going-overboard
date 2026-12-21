@@ -27,7 +27,7 @@ function lookLikeR128(renderer) {
 
 /** Starts the game. `L` is the rules, `store` loads and writes the save, `log` writes the playtest log,
     `onFrame` runs after each drawn frame. */
-export function startGame({ L, data, store, log, onFrame, createCoach, createItemCard }) {
+export function startGame({ L, data, store, log, onFrame, createCoach, createItemCard, createLookPicker }) {
 const C = L.C, T = C.TILE;
 const errBox = document.getElementById('err');
 window.addEventListener('error', e => { errBox.style.display = 'block'; errBox.textContent = 'Error: ' + (e.message || e); });
@@ -4074,10 +4074,10 @@ function stepCamera(dt) {
     camPos.lerp(voyage.cam.pos, Math.min(1, dt * 2.5)); camLook.lerp(voyage.cam.look, Math.min(1, dt * 2.5));
   } else if (voyage) {
     camPos.copy(boat.g.position).add(CAM_SEA); camLook.copy(boat.g.position);
-  } else if (lookOpen) { // picking your look: in front of your face, with your face in the top half (the editor fills the bottom)
+  } else if (lookOpen) { // picking your look: in front of your face, your whole face in the space above the picker
     // lying on the beach: it zooms in along the close-up's own line to your face (cheek on the sand); from the
-    // Menu, standing: straight in front of you. Either way it looks a little past your face toward the bottom of
-    // the screen, so your face sits in the top half.
+    // Menu, standing: straight in front of you. It frames your head (LOOK_FACE) to fill LOOK_FILL of the screen
+    // above the picker, and looks a little past your face toward the picker, so your face sits centred above it.
     const hp = new THREE.Vector3(), hq = new THREE.Quaternion(); doll.head.getWorldPosition(hp); doll.head.getWorldQuaternion(hq);
     const faceDir = new THREE.Vector3(0, 0, 1).applyQuaternion(hq), headUp = new THREE.Vector3(0, 1, 0).applyQuaternion(hq);
     // lying down, cheek on the sand: the camera comes down beside your face, a little above it, and rolls part of
@@ -4085,8 +4085,13 @@ function stepCamera(dt) {
     const d = (lookFrom === 'wake' ? faceDir.clone().add(new THREE.Vector3(0, C.LOOK_CAM_ABOVE, 0)) : new THREE.Vector3(Math.sin(actor.yaw), C.LOOK_CAM_UP, Math.cos(actor.yaw))).normalize();
     camUpTo.set(0, 1, 0); if (lookFrom === 'wake') camUpTo.lerp(headUp.addScaledVector(d, -headUp.dot(d)).normalize(), C.LOOK_CAM_ROLL).normalize();
     const upPerp = camUpTo.clone().addScaledVector(d, -camUpTo.dot(d)).normalize();
-    camPos.lerp(hp.clone().addScaledVector(d, C.LOOK_CAM_DIST), Math.min(1, dt * 4));
-    camLook.lerp(hp.clone().addScaledVector(upPerp, -C.LOOK_CAM_DROP), Math.min(1, dt * 4));
+    const vh = window.innerHeight || 1, top = lookEl.getBoundingClientRect().top;
+    const cover = top > 0 ? Math.min(0.75, Math.max(0, 1 - top / vh)) : 0; // how much of the screen the picker covers
+    const tanH = Math.tan(camera.fov * Math.PI / 360), free = 1 - cover;
+    const dist = Math.max(C.LOOK_FACE / (C.LOOK_FILL * free * 2 * tanH), C.LOOK_FACE / (C.LOOK_FILL * 2 * tanH * camera.aspect));
+    const face = hp.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(hq), -0.04); // between the eyes and the mouth
+    camPos.lerp(face.clone().addScaledVector(d, dist), Math.min(1, dt * 4));
+    camLook.lerp(face.clone().addScaledVector(upPerp, -cover * dist * tanH), Math.min(1, dt * 4));
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
@@ -5171,31 +5176,25 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
    carries on. Saved with the island. The options are data (src/data/avatar.ts); the doll wears them (dressLook). */
 const lookEl = $('looked'), LOOK_ROWS = [['skin', 'Skin'], ['hair', 'Hair'], ['hairColor', 'Hair color'], ['eyes', 'Eyes'], ['nose', 'Nose'], ['mouth', 'Mouth']];
 function setLook(lk) { for (const [k] of LOOK_ROWS) look[k] = lookOpt(k, lk && lk[k]).id; dressLook(doll, look); }
-function lookChip(k, o) {
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'lchip' + (look[k] === o.id ? ' on' : '');
-  b.dataset.k = k; b.dataset.id = o.id; b.setAttribute('aria-label', o.name); b.setAttribute('aria-pressed', look[k] === o.id);
-  if (k === 'skin' || k === 'hairColor') { b.classList.add('sw'); b.style.setProperty('--sw', hex(o.color)); }
-  else b.innerHTML = k === 'hair' ? hairSvg(o.id, look.hairColor, look.skin) : partSvg(k, o.id, look.skin);
-  b.addEventListener('click', () => pickLook(k, o.id));
-  return b;
-}
-function renderLook() {
-  const rows = $('lookrows'); rows.innerHTML = '';
-  LOOK_ROWS.forEach(([k, label]) => {
-    const r = document.createElement('div'); r.className = 'lrow'; r.setAttribute('role', 'group'); r.setAttribute('aria-label', label);
-    const t = document.createElement('b'); t.textContent = label; r.appendChild(t);
-    const list = document.createElement('div'); list.className = 'lchips'; LOOK_LISTS[k].forEach(o => list.appendChild(lookChip(k, o))); r.appendChild(list);
-    rows.appendChild(r);
-  });
-}
+// the picker (src/view/lookPicker.ts): a row of tabs from data.avatar.tabs and the choices for the tab you're
+// on, drawn with the face parts' own shapes (hair in your hair colour, parts on your skin)
+const lookChoice = (k, o) => (k === 'skin' || k === 'hairColor') ? { id: o.id, name: o.name, swatch: hex(o.color) }
+  : { id: o.id, name: o.name, art: k === 'hair' ? hairSvg(o.id, look.hairColor, look.skin) : partSvg(k, o.id, look.skin) };
+const picker = createLookPicker(document, $('lookpick'), {
+  tabs: () => AV.tabs.map(t => ({ label: t.label, rows: t.parts.map(r => ({ key: r.part, label: r.label, choices: LOOK_LISTS[r.part].map(o => lookChoice(r.part, o)) })) })),
+  picked: () => look,
+  onPick: (k, id) => pickLook(k, id),
+  onDone: () => finishLook(),
+  done: { text: "That's me!", id: 'lookok' },
+});
 function pickLook(k, id) {
   if (!lookOpen || !LOOK_LISTS[k] || !LOOK_LISTS[k].some(o => o.id === id)) return;
-  look[k] = id; dressLook(doll, look); renderLook(); Sfx.pop(4); buzz(6); log('look.pick', { k, id });
+  look[k] = id; dressLook(doll, look); picker.draw(); Sfx.pop(4); buzz(6); log('look.pick', { k, id });
   doll.head.userData.wiggle = 1; // a little head shake as the new piece goes on
 }
 function openLook(from) {
   if (lookOpen) return;
-  lookFrom = from; lookOpen = true; renderLook();
+  lookFrom = from; lookOpen = true; picker.start();
   if (from === 'menu') openSheet(lookEl); else { lookEl.classList.remove('hide'); hideHint(); }
   log('look.open', { from });
 }
@@ -5205,7 +5204,6 @@ function finishLook() {
   log('look.done', Object.assign({}, look)); Sfx.ding(); buzz([10, 30, 10]);
   if (lookFrom === 'menu' && menuOpen) closeSheet();
 }
-$('lookok').addEventListener('click', () => finishLook());
 $('plook').addEventListener('click', () => { Sfx.pop(4); closeSheet(); openLook('menu'); });
 
 /* ---------------- the item gallery (item art pass, Dec 21) ----------------

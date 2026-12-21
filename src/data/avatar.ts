@@ -1,6 +1,6 @@
 import type { GameDataInput } from './schema';
 
-/* Your look (Brandon, Dec 21): picked as you lift your face from the sand on a brand new island, and again any
+/* Your look (Brandon, Dec 21): picked lying in the sand, cheek to the camera, on a brand new island, and again any
    time from the pause Menu. Skin tone, hair style and colour, and eyes, nose and mouth.
 
    Eyes, noses and mouths are flat stickers on the front of the head, so a later layer (sand that slides off
@@ -136,4 +136,19 @@ export const avatar: GameDataInput['avatar'] = {
     nose: 'none',
     mouth: 'smile',
   },
+  // The picker (Dec 21, Brandon): one row of tabs and the choices for the tab you're on, so the panel stays short
+  // and your face shows above it. Hair holds two rows, style and colour.
+  tabs: [
+    { label: 'Skin', parts: [{ part: 'skin', label: 'Skin tone' }] },
+    {
+      label: 'Hair',
+      parts: [
+        { part: 'hair', label: 'Hair style' },
+        { part: 'hairColor', label: 'Hair color' },
+      ],
+    },
+    { label: 'Eyes', parts: [{ part: 'eyes', label: 'Eyes' }] },
+    { label: 'Nose', parts: [{ part: 'nose', label: 'Nose' }] },
+    { label: 'Mouth', parts: [{ part: 'mouth', label: 'Mouth' }] },
+  ],
 };

@@ -20,8 +20,9 @@ test('Your look: from the Menu, saved, and loaded back', () => {
   assert(doc.getElementById('pause').classList.contains('hide'), 'in place of the Menu');
   const before = ui.camera.position.clone(); frame(60);
   { const hp = new g.w.THREE.Vector3(); ui.doll.head.getWorldPosition(hp); assert(ui.camera.position.distanceTo(hp) < 3 && before.distanceTo(ui.camera.position) > 1, 'the camera comes round to your face'); }
-  ed.querySelector('.lchip[data-k="mouth"][data-id="smile"]').click();
-  ed.querySelector('.lchip[data-k="nose"][data-id="none"]').click();
+  const tab = label => [...ed.querySelectorAll('.lp-tab')].find(b => b.textContent === label).click();
+  tab('Mouth'); ed.querySelector('.lchip[data-k="mouth"][data-id="smile"]').click();
+  tab('Nose'); ed.querySelector('.lchip[data-k="nose"][data-id="none"]').click();
   assert.strictEqual(ui.look.mouth, 'smile');
   assert.strictEqual(ui.doll.faceG.children[2].children.length, 0, 'no nose: an empty sticker');
   doc.getElementById('lookok').click(); frame(2);

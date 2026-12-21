@@ -81,17 +81,30 @@ const W=data.wake,y0=birds.map(b=>b.root.position.y);tapScreen();assert.strictEq
       const ed=doc.getElementById('looked');
       assert(!ed.classList.contains('hide')&&Math.abs(ui.upT-W.edit.at)<1e-9&&ui.editHold,'the look editor opens while you lie in the sand, and the get-up waits');
       assert.deepStrictEqual(JSON.parse(JSON.stringify(ui.look)),data.avatar.start,'you start with the starting look');
-      assert.deepStrictEqual([...ed.querySelectorAll('.lrow>b')].map(b=>b.textContent),['Skin','Hair','Hair color','Eyes','Nose','Mouth'],'skin, hair, hair color, eyes, nose, mouth');
-      assert.strictEqual(ed.querySelectorAll('.lchip').length,['skins','hairs','hairColors','eyes','noses','mouths'].reduce((n,k)=>n+data.avatar[k].length,0),'a chip for every option');
+      // Dec 21 (Brandon): one row of tabs and the choices for the tab you're on, so the picker stays short
+      const tabs=()=>[...ed.querySelectorAll('.lp-tab')],tab=l=>tabs().find(b=>b.textContent===l).click();
+      assert.deepStrictEqual(tabs().map(b=>b.textContent),['Skin','Hair','Eyes','Nose','Mouth'],'tabs: skin, hair, eyes, nose, mouth');
+      assert(tabs()[0].classList.contains('on')&&ed.querySelectorAll('.lp-row').length===1&&ed.querySelectorAll('.lchip').length===data.avatar.skins.length,'it opens on Skin, with only the skin tones showing');
+      tab('Hair');assert.deepStrictEqual([...ed.querySelectorAll('.lp-row')].map(r=>r.getAttribute('aria-label')),['Hair style','Hair color'],'Hair holds style and colour');
+      assert.strictEqual(ed.querySelectorAll('.lchip').length,data.avatar.hairs.length+data.avatar.hairColors.length,'a chip for every style and colour');
       for(let k=0;k<40;k++){frame();const q=ui.wakePose();F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(q[f]-prev[f]));});prev=q;}
       assert(ui.upT===W.edit.at,'still waiting');
       { const hp=V(),fq=new g.w.THREE.Quaternion();ui.doll.head.getWorldPosition(hp);ui.doll.head.getWorldQuaternion(fq);const fwd=V().set(0,0,1).applyQuaternion(fq);
         const hip=ui.doll.legs[0].localToWorld(V()).y-A.pos.y;assert(hip<0.2&&ui.wakePose().lean>1.2,'still lying face down in the sand ('+hip.toFixed(2)+')');
         const toCam=ui.camera.position.clone().sub(hp).normalize();assert(toCam.dot(fwd)>0.8&&ui.camera.position.distanceTo(hp)<2.6,'the camera is right in front of your face'); }
+      { // Dec 21 (Brandon): your whole face, mouth too, sits in the space above the picker (here it covers 40%)
+        const vh=g.w.innerHeight,rect=ed.getBoundingClientRect;ed.getBoundingClientRect=()=>({top:vh*0.6,bottom:vh,left:0,right:0,width:0,height:vh*0.4});
+        for(let k=0;k<90;k++)frame();ui.camera.updateMatrixWorld();
+        const ndc=o=>{const v=V();o.getWorldPosition(v);return v.project(ui.camera).y;},hq=new g.w.THREE.Quaternion(),hp=V();ui.doll.head.getWorldQuaternion(hq);ui.doll.head.getWorldPosition(hp);
+        const mouth=ndc(ui.doll.faceG.children[3]),eye=ndc(ui.doll.faceG.children[0]),crown=hp.clone().addScaledVector(V().set(0,1,0).applyQuaternion(hq),0.34).project(ui.camera).y,line=1-2*0.6;
+        assert(mouth>line+0.1&&crown<0.98,'your whole face shows above the picker (mouth '+mouth.toFixed(2)+', top of head '+crown.toFixed(2)+', picker '+line.toFixed(2)+')');
+        assert(Math.abs((mouth+eye)/2-(line+1)/2)<0.25,'and sits in the middle of that space ('+((mouth+eye)/2).toFixed(2)+')');
+        ed.getBoundingClientRect=rect; }
       const chip=(k,id)=>ed.querySelector('.lchip[data-k="'+k+'"][data-id="'+id+'"]');
-      chip('hair','pigtails').click();chip('hairColor','pink').click();chip('skin','tan').click();chip('eyes','sparkle').click();chip('nose','button').click();chip('mouth','grin').click();
+      chip('hair','pigtails').click();chip('hairColor','pink').click();assert(tabs()[1].classList.contains('on'),'picking keeps you on the tab');
+      tab('Skin');chip('skin','tan').click();tab('Eyes');chip('eyes','sparkle').click();tab('Nose');chip('nose','button').click();tab('Mouth');chip('mouth','grin').click();
       assert.deepStrictEqual(JSON.parse(JSON.stringify(ui.look)),{skin:'tan',hair:'pigtails',hairColor:'pink',eyes:'sparkle',nose:'button',mouth:'grin'},'tapping a chip picks it');
-      assert(chip('hair','pigtails').classList.contains('on')&&!chip('hair','bun').classList.contains('on'),'the picked chip shows as picked');
+      tab('Hair');assert(chip('hair','pigtails').classList.contains('on')&&!chip('hair','bun').classList.contains('on'),'the picked chip shows as picked');
       assert.strictEqual(ui.doll.skull.material.color.getHex(),data.avatar.skins.find(o=>o.id==='tan').color,'your skin changes on the spot');
       assert.strictEqual(ui.doll.faceG.children.length,4,'two eyes, a nose and a mouth on your face');
       for(let k=0;k<20;k++){frame();const q=ui.wakePose();F.forEach(f=>{jump[f]=Math.max(jump[f],Math.abs(q[f]-prev[f]));});prev=q;}
