@@ -5048,6 +5048,7 @@ function frame(now) {
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 60) c.position.x = -60; });
   renderer.render(scene, camera);
   onFrame(now);
+  if (galAtStart) { galAtStart = false; openGallery(); }
 }
 window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
@@ -5069,7 +5070,7 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
    at quick-bar size, every action button, and each tool the way you hold it, turning. One screen, so the art can
    be checked in one go on a phone. Open the game with ?gallery on the address (or #gallery). The world waits. */
 const galEl = $('gallery'), GAL_TOOLS = [['axe', 'Fire axe'], ['axe2', 'Sturdy axe'], ['pick', 'Ice pick'], ['gloves', 'Claw gloves']];
-let galOpen = false, galR = null, galScene = null, galCam = null, galW = 0, galH = 0;
+let galAtStart = false, galOpen = false, galR = null, galScene = null, galCam = null, galW = 0, galH = 0;
 const galModels = [];
 function galCell(svg, name, cls) {
   const c = document.createElement('div'); c.className = 'galcell' + (cls ? ' ' + cls : '');
@@ -5143,5 +5144,5 @@ function stepSaves(now) {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 addEventListener('pagehide', () => { saveLocal(); });
 start(readLocal() || {});
-if (/[?&#]gallery\b/.test(location.search + location.hash)) openGallery();
+galAtStart = /[?&#]gallery\b/.test(location.search + location.hash); // opens once the first frame is drawn
 }
