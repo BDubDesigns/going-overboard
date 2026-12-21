@@ -442,7 +442,8 @@ assert.deepStrictEqual(errs,[]);log('stats.renders',stats.renders,'errors',errs.
  const seat=new THREE.Vector3();U.seat.getWorldPosition(seat);assert(ui.doll.root.position.distanceTo(seat)<0.05,'you sit in the saddle');
  assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Hop off','the button hops you off');
  // much faster than walking
- goTo(11,14);let z0=A.pos.z;key('w',true);frame(60);key('w',false);const rode=Math.abs(A.pos.z-z0);frame(40);
+ {let lane=11;for(let c=4;c<H.w-4;c++){if([14,13,12,11,10,9].every(r=>L.walkTile(H,c,r)&&L.walkTile(H,c-1,r)&&L.walkTile(H,c+1,r))){lane=c;break;}}goTo(lane,14);} // an open lane north (the layout depends on the island's seed)
+let z0=A.pos.z;key('w',true);frame(60);key('w',false);const rode=Math.abs(A.pos.z-z0);frame(40);
  assert(rode>C.SPEED*60*0.016*1.4,'riding covers ground fast ('+rode.toFixed(1)+' in a second; walking is '+C.SPEED+')');
  assert(Math.hypot(U.pos.x-A.pos.x,U.pos.z-A.pos.z)<1e-6,'your unicorn is where you are');
  // ride to the river and leap: just keep riding at the water
