@@ -1,5 +1,5 @@
 import type { Castaway, Creature, GameData } from '../data';
-import { dayRng } from './rng';
+import { dayRng, Rng } from './rng';
 import type { SaveData } from './save';
 import type {
   Cast,
@@ -234,6 +234,99 @@ export function createRules(data: GameData) {
       for (let dr = -1; dr <= 1; dr++) if ((dc || dr) && isSolid(g, c + dc, r + dr)) return false;
     return true;
   }
+  /* ---------- the home island's wild layout (Dec 21, the plaza slice) ----------
+     North of the river the home map is only ground; its trees (T, P blossom), rocks (R) and flowers (f) are
+     picked from the island's seed (data.world.wild). Groves and rock piles grow round cluster centres; every
+     blocker is spaced (never touching another), never walls any tile off and never cuts the way to the dock;
+     the start, the workbench and the river bank keep clear ground; a couple of trees stand near the start. */
+  const HOME_SEED = 1; // the layout of an island saved before seeds (and the tests' default)
+  function homeMap(seed: number): string[] {
+    const Wd = data.world.wild;
+    const rows = maps.home.map((row) => row.split(''));
+    const g = makeGrid(maps.home);
+    const start = g.marks['@']?.[0];
+    const bench = g.marks['W']?.[0];
+    const moor = g.marks['B']?.[0];
+    const dock = (g.marks['D'] ?? []).find(
+      (d) => moor && Math.abs(d.c - moor.c) + Math.abs(d.r - moor.r) === 1,
+    );
+    if (!start) return maps.home.slice();
+    const rand = new Rng(seed);
+    const count = ([a, b]: readonly [number, number]): number => rand.int(a, Math.max(a, b));
+    if (bench) setSolid(g, bench.c, bench.r, true);
+    const foot = landFrom(g, start.c, start.r);
+    const cheb = (a: Cell, b: Cell): number => Math.max(Math.abs(a.c - b.c), Math.abs(a.r - b.r));
+    const open: Cell[] = [];
+    for (let r = 0; r < g.h; r++)
+      for (let c = 0; c < g.w; c++)
+        if (rows[r]?.[c] === 'g' && foot[`${c},${r}`]) open.push({ c, r });
+    const river = g.marks['r'] ?? [];
+    const kept = (k: Cell): boolean =>
+      [start, bench].some((m) => m !== undefined && cheb(k, m) <= Wd.clear);
+    // the river bank stays open, so your unicorn always has room to land a leap
+    const bank = (k: Cell): boolean => river.some((m) => cheb(k, m) <= 2);
+    let reach = reachCount(g, start.c, start.r);
+    const put = (k: Cell, ch: string): boolean => {
+      if (rows[k.r]?.[k.c] !== 'g' || !foot[`${k.c},${k.r}`] || kept(k)) return false;
+      if (ch !== 'f') {
+        if (!spaced(g, k.c, k.r) || bank(k)) return false;
+        setSolid(g, k.c, k.r, true);
+        const now = reachCount(g, start.c, start.r);
+        if (now !== reach - 1 || (dock && !path(g, start, dock))) {
+          setSolid(g, k.c, k.r, false);
+          return false;
+        }
+        reach = now;
+      }
+      (rows[k.r] as string[])[k.c] = ch;
+      return true;
+    };
+    // somewhere round a centre, nearer more often than not
+    const round = (o: Cell, spread: number): Cell => {
+      const a = rand.next() * Math.PI * 2;
+      const d = Math.sqrt(rand.next()) * spread;
+      return { c: Math.round(o.c + Math.cos(a) * d), r: Math.round(o.r + Math.sin(a) * d) };
+    };
+    // two trees near the start, for the first job
+    let near = 0;
+    for (const k of shuffled(open, () => rand.next())) {
+      if (near >= 2) break;
+      const d = cheb(k, start);
+      if (d >= Wd.nearStart[0] && d <= Wd.nearStart[1] && put(k, 'T')) near++;
+    }
+    // cluster centres, spread apart
+    const centres: Cell[] = [];
+    for (const k of shuffled(open, () => rand.next()))
+      if (!kept(k) && centres.every((m) => cheb(k, m) >= Wd.apart)) centres.push(k);
+    let ci = 0;
+    const groves = count(Wd.groves);
+    for (let i = 0; i < groves && ci < centres.length; i++) {
+      const o = centres[ci++] as Cell;
+      const ch = rand.next() < Wd.pinkGrove ? 'P' : 'T';
+      let n = count(Wd.groveTrees);
+      for (let t = 0; t < 40 && n > 0; t++) if (put(round(o, Wd.groveSpread), ch)) n--;
+    }
+    const piles = count(Wd.rockPiles);
+    for (let i = 0; i < piles && ci < centres.length; i++) {
+      const o = centres[ci++] as Cell;
+      let n = count(Wd.pileRocks);
+      for (let t = 0; t < 30 && n > 0; t++) if (put(round(o, 1.6), 'R')) n--;
+    }
+    let lone = count(Wd.loneTrees);
+    for (const k of shuffled(open, () => rand.next())) {
+      if (lone <= 0) break;
+      if (put(k, 'T')) lone--;
+    }
+    let fl = count(Wd.flowers);
+    for (const k of shuffled(open, () => rand.next())) {
+      if (fl <= 0) break;
+      if (put(k, 'f')) fl--;
+    }
+    return rows.map((row) => row.join(''));
+  }
+  /** A seed for a brand new island. */
+  const newSeed = (): number => 1 + Math.floor(Math.random() * 2147483646);
+
   // Every land tile you can get to on foot from (c,r), ignoring what stands on it. Keys are "c,r".
   // Land the river cuts off (Starflower Meadow) isn't in it.
   function landFrom(g: Grid, c: number, r: number): Record<string, 1> {
@@ -1595,7 +1688,10 @@ export function createRules(data: GameData) {
 
   return {
     C,
-    MAPS: maps,
+    MAPS: { ...maps, home: homeMap(HOME_SEED) },
+    HOME_SEED,
+    homeMap,
+    newSeed,
     HEIGHT,
     joyVec,
     hitProg,

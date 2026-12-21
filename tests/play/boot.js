@@ -67,6 +67,8 @@ export function boot(save, opts = {}) {
       throw new Error('test save discarded: ' + read.problems.join('; '));
   }
   const L = createRules(data);
+  // a brand new island lays out from the first seed, so play-throughs are the same every run
+  L.newSeed = () => opts.seed ?? L.HOME_SEED;
   if (opts.pre) opts.pre(L);
   const logs = [];
   const store = {

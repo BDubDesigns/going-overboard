@@ -244,9 +244,14 @@ scene.add(sea);
    you sail off screen from one and arrive on screen at the next, the way a friend's island will work. */
 // The home map grew 10 rows to the south (Starflower Meadow). Its centre moves 10 units south with it,
 // so every old tile, and anything an old save put there, stays where it was in the world.
-const ISLAND_Z = (L.MAPS.home.length - 18) * T / 2;
+// Dec 21 (the plaza slice) it grew 8 columns to the east; its centre moves east with it the same way.
+const ISLAND_Z = (L.MAPS.home.length - 18) * T / 2, ISLAND_X = (L.MAPS.home[0].length - 22) * T / 2;
+// The home island's trees, rocks and flowers come from its seed (L.homeMap), so the save is read before the
+// world is built. A brand new island gets a new seed; an island saved before seeds keeps the first layout.
+const saved0 = store.load();
+const homeSeed = saved0 && saved0.seed ? saved0.seed : saved0 && Object.keys(saved0).some(k => k !== 'opts') ? L.HOME_SEED : L.newSeed();
 const islands = [
-  { id: 'home', name: 'Home island', x: 0, z: ISLAND_Z, theme: 'green' },
+  { id: 'home', name: 'Home island', x: ISLAND_X, z: ISLAND_Z, theme: 'green' },
   { id: 'pebble', name: 'Pebble Rock', x: 0, z: -700, theme: 'rock' }
 ];
 const PEBBLE = 1;
@@ -255,7 +260,7 @@ const foamMat = new THREE.MeshBasicMaterial({ color: P.foam, transparent: true, 
 const hAt = (I, x, z) => L.heightAt(I.g, x, z);
 
 function buildIsland(I, idx) {
-  const g = I.g = L.makeGrid(L.MAPS[I.id], I.x, I.z);
+  const g = I.g = L.makeGrid(I.id === 'home' ? L.homeMap(homeSeed) : L.MAPS[I.id], I.x, I.z);
   I.idx = idx;
   // river tiles are water your unicorn can leap; land you can't reach on foot is across the river (the meadow)
   const riv = new Set((g.marks.r || []).map(k => k.c + ',' + k.r));
@@ -303,9 +308,9 @@ function buildIsland(I, idx) {
   I.dockEnd = ep; I.dockCell = end; I.moor = { x: bp.x, z: bp.z - I.out.z * 0.4 };
   I.moorYaw = Math.atan2(-I.out.x, -I.out.z); // a boat that has just come in faces the island
   // trees and home rocks from the map
-  (g.marks.T || []).forEach(k => { const t = makeTree(I, idx, k); trees.push(t); L.setSolid(g, k.c, k.r, true); });
-  (g.marks.P || []).forEach(k => { const t = makeTree(I, idx, k, 'pink'); trees.push(t); L.setSolid(g, k.c, k.r, true); });
-  (g.marks.R || []).forEach(k => { const rk = makeRock(idx, 'stone'); placeRock(rk, k); rocks.push(rk); });
+  (g.marks.T || []).forEach(k => { const t = makeTree(I, idx, k, I.theme === 'green' ? 'green' : undefined); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  (g.marks.P || []).forEach(k => { const t = makeTree(I, idx, k, 'pink'); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  (g.marks.R || []).forEach(k => { const rk = makeRock(idx, 'stone'); placeRock(rk, k); rk.wild = true; rocks.push(rk); });
   (g.marks.Q || []).forEach(k => { const rk = makeRock(idx, 'crystal'); placeRock(rk, k); rocks.push(rk); });
   (g.marks['*'] || []).forEach(k => blooms.push(makeBloom(I, idx, k)));
   (g.marks.W || []).forEach(k => { benches.push(makeBench(I, idx, k)); L.setSolid(g, k.c, k.r, true); });
@@ -411,7 +416,7 @@ function makeTree(I, isl, k, look) {
   const h = 1.5 + rnd() * 0.5;
   const trunk = mesh(new THREE.CylinderGeometry(0.24, 0.34, h, 7), pink ? P.trunkB : P.trunk, { flat: true, line: 0.07 });
   trunk.position.y = h / 2; pivot.add(trunk);
-  const crown = new THREE.Group(); crown.position.y = h; pivot.add(crown);
+  const crown = new THREE.Group(); crown.position.y = h; crown.scale.setScalar(0.85 + rnd() * 0.35); pivot.add(crown); // each tree its own size
   if (theme === 'pine') {
     [[0, 0.2, 1.05, 1.2], [0, 0.9, 0.82, 1.0], [0, 1.5, 0.56, 0.8]].forEach((b, i) => {
       const m = mesh(new THREE.ConeGeometry(b[2], b[3], 7), i % 2 ? P.pine2 : P.pine, { flat: true, line: 0.05 }); m.position.y = b[1]; crown.add(m);
@@ -607,6 +612,12 @@ function makeRock(isl, kind) {
     });
   }
   return { kind: 'rock', root, body, isl, x: 0, z: 0, cell: null, s: L.newRock(kind), squash: 0, show: 1 };
+}
+// takes a tree or rock that the home island's layout put on a tile off it again (under something you built)
+function clearWild(c, r) {
+  const g = islands[0].g, t = trees.findIndex(q => q.isl === 0 && q.wild && q.cell.c === c && q.cell.r === r), k = rocks.findIndex(q => q.isl === 0 && q.wild && q.cell && q.cell.c === c && q.cell.r === r);
+  if (t >= 0) { scene.remove(trees[t].root); trees.splice(t, 1); L.setSolid(g, c, r, false); }
+  if (k >= 0) { scene.remove(rocks[k].root); rocks.splice(k, 1); L.setSolid(g, c, r, false); }
 }
 function placeRock(rk, k) {
   const g = islands[rk.isl].g, p = L.center(g, k.c, k.r);
@@ -1829,7 +1840,9 @@ function start(d) {
   if (d.flintDry > 0) flintDry = Math.min(C.FLINT_SURE - 1, d.flintDry | 0);
   if (d.hp >= 0 && d.hp <= health.max) health.hp = d.hp > 0 ? Math.max(0.5, Math.round(d.hp * 2) / 2) : 1; // half hearts since toy 14
   (d.placed || []).forEach(q => {
-    if (!islands[q.isl] || L.isSolid(islands[q.isl].g, q.c, q.r)) return;
+    if (!islands[q.isl]) return;
+    if (q.isl === 0) clearWild(q.c, q.r); // an island saved before seeds: its things win over the new layout
+    if (L.isSolid(islands[q.isl].g, q.c, q.r)) return;
     const p = placeItem(q.id, q.isl, q.c, q.r, false);
     if (p.store && q.store) q.store.forEach(x => { if (x && x.id && x.n > 0) L.addTo(p.store, x.id, x.n | 0); });
     if (p.cook && q.cook) p.cook = L.fireFrom(q.cook);
@@ -1862,7 +1875,7 @@ function start(d) {
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp, look: lookPicked ? Object.assign({}, look) : undefined,
     uni: { met: uni.met, name: uni.name }, blooms: blooms.map((b, i) => b.picked ? i : -1).filter(i => i >= 0), placed: placed.map(q => ({ id: q.id, isl: q.isl, c: q.c, r: q.r, store: q.store ? L.cloneSlots(q.store) : undefined, cook: q.cook ? L.fireSave(q.cook) : undefined })),
-    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t,
+    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed,
     grown: trees.filter(t => t.extra).map(t => ({ c: t.cell.c, r: t.cell.r, young: !!t.young })),
     glimmer: glimmer && glimmer.cell ? { c: glimmer.cell.c, r: glimmer.cell.r, left: glimmer.s.left } : null,
     finds: drops.filter(q => q.alive && q.find && !q.mag).map(q => ({ id: q.item, isl: q.isl, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })),
@@ -5167,7 +5180,7 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
   mobs, bonkMob, mobOff, holdTool, poseDoll, look, get lookOpen() { return lookOpen; }, get lookPicked() { return lookPicked; }, openLook, finishLook, pickLook, dressLook, makeDoll, get editHold() { return editHold; }, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
-  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
+  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, homeSeed, clearWild, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
 
 /* ---------------- your look: the editor ----------------
@@ -5287,6 +5300,6 @@ function stepSaves(now) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 addEventListener('pagehide', () => { saveLocal(); });
-start(readLocal() || {});
+start(saved0 || {});
 galAtStart = /[?&#]gallery\b/.test(location.search + location.hash); // opens once the first frame is drawn
 }

@@ -457,7 +457,8 @@ assert.deepStrictEqual(errs,[]);log('stats.renders',stats.renders,'errors',errs.
  for(let n=0;n<10;n++){const d=ui.drops.find(d=>d.alive&&d.item==='starflower');if(!d)break;steer(d.x,d.z,0.3,200);frame(40);}
  assert.strictEqual(has('starflower'),3,'3 starflowers in your bar');
  // tap the rainbow to leap back
- goTo(11,19);steer(L.center(H,11,19).x,L.center(H,11,19).z-0.7,0.25,80);for(let i=0;i<10;i++){key('w',true);frame();}key('w',false);frame(2);
+ const push0=C.PUSH;C.PUSH=99; // walk up to the edge without the ride-at-it leap going off first
+goTo(11,19);steer(L.center(H,11,19).x,L.center(H,11,19).z-0.7,0.25,80);for(let i=0;i<10;i++){key('w',true);frame();}key('w',false);frame(2);C.PUSH=push0;
  assert(ui.leapHere(A.yaw),'at the edge facing home: you can leap');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Leap the river');
  tap();for(let i=0;i<100&&!U.leap;i++)frame();for(let i=0;i<100&&U.leap;i++)frame();frame(5);assert(onFoot(),'back home over the river');
  // hop off at the workbench and make the crown

@@ -27,6 +27,14 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - No crabs come out on the home island until the opening is done.
 - Only a brand new island (or Start over) starts with the opening; saves part way through pick it back up.
 
+## The home island
+
+- Bigger than it was (half again as much land north of the river). Its ground is fixed, but every new island
+  lays out its own trees (groves of green or blossom trees, and lone ones), rock piles and flower patches on
+  the grid from the island's seed, with each tree its own size and turn. The save keeps the seed, so the
+  island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
+  and the river bank stay clear, and a couple of trees stand near where you wake up.
+
 ## Moving about
 
 - Walk by dragging on the left side of the screen (or WASD / arrow keys). One action button does whatever is

@@ -49,6 +49,8 @@ export const tuningSchema = z
   .strict();
 
 const ground = z.enum(['sand', 'grass', 'stone', 'dock']);
+/** A [least, most] count, both included. */
+const fromTo = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
 export const worldSchema = z.object({
   maps: z.object({
     home: z.array(z.string().min(1)).min(1),
@@ -57,6 +59,19 @@ export const worldSchema = z.object({
   ground: z.record(z.string().length(1), ground),
   heights: z.record(ground, positive),
   unicornNames: z.array(z.string().min(1)).min(1),
+  wild: z.object({
+    groves: fromTo,
+    groveTrees: fromTo,
+    groveSpread: positive,
+    pinkGrove: z.number().min(0).max(1),
+    loneTrees: fromTo,
+    rockPiles: fromTo,
+    pileRocks: fromTo,
+    flowers: fromTo,
+    apart: positive,
+    clear: z.number().int().min(0),
+    nearStart: fromTo,
+  }),
 });
 
 const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor']);

@@ -88,6 +88,8 @@ export const saveSchema = z
     buffs: z.strictObject({ gallop: z.number().min(0) }),
     flintDry: nat,
     isl: nat,
+    /** The home island's seed: its trees, rocks and flowers (src/core/rules.ts homeMap). */
+    seed: int.positive(),
     day: int.min(1),
     t: z.number().min(0),
     grown: z.array(z.strictObject({ c: int, r: int, young: z.boolean() })),
