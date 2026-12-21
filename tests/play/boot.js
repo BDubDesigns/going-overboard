@@ -7,6 +7,8 @@ import * as THREE_REAL from 'three';
 import { createRules } from '../../src/core/rules';
 import { readSave } from '../../src/core/save';
 import { loadGameData } from '../../src/data';
+import { createCoach } from '../../src/view/coach';
+import { createItemCard } from '../../src/view/itemCard';
 
 export const data = loadGameData();
 const root = new URL('../../', import.meta.url);
@@ -83,6 +85,8 @@ export function boot(save, opts = {}) {
     L,
     data,
     store,
+    createCoach,
+    createItemCard,
     log: (name, values) => logs.push({ name, values }),
     onFrame: () => {},
   });

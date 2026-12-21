@@ -1485,7 +1485,8 @@ export function createRules(data: GameData) {
   const guideLine = (s: string, touch: boolean): string =>
     s.replace('{act}', touch ? speech.actTouch : speech.actKeys);
   // Where a save stands in the opening. An empty save (a brand new island, or Start over) gets it.
-  // Steps: 'wake' (facedown, then the guide says hello), 'job' (chop a tree), 'reward' (the phone), 'done'.
+  // Steps: 'wake' (facedown, then the guide says hello and hands you your axe), 'gear' (put it on), 'job'
+  // (chop a tree), 'reward' (the phone), 'done'.
   function introFrom(d: SaveData | null | undefined, rand?: Rand): Intro {
     const o = d?.intro;
     if (!o) return { step: 'wake', guide: pickGuide(rand), phone: false };
@@ -1493,7 +1494,7 @@ export function createRules(data: GameData) {
     const st =
       o.done || o.step === 'done'
         ? 'done'
-        : o.step === 'job' || o.step === 'reward'
+        : o.step === 'gear' || o.step === 'job' || o.step === 'reward'
           ? o.step
           : 'wake';
     return { step: st, guide: g, phone: st === 'done' };

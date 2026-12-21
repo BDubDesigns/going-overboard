@@ -27,7 +27,7 @@ function lookLikeR128(renderer) {
 
 /** Starts the game. `L` is the rules, `store` loads and writes the save, `log` writes the playtest log,
     `onFrame` runs after each drawn frame. */
-export function startGame({ L, data, store, log, onFrame }) {
+export function startGame({ L, data, store, log, onFrame, createCoach, createItemCard }) {
 const C = L.C, T = C.TILE;
 const errBox = document.getElementById('err');
 window.addEventListener('error', e => { errBox.style.display = 'block'; errBox.textContent = 'Error: ' + (e.message || e); });
@@ -3686,12 +3686,16 @@ function poseDoll(dt) {
     if (doll.tool === 'pick') ra -= 0.25; // rocks sit lower than a trunk
   }
   if (koOn() && !koMoved) lean = -Math.min(1, koT / 0.45) * 1.25; // flop over backwards
-  const wl = wakeLean(); // washed up facedown on the beach, then pushing up
-  if (wl) { lean = wl.lean; ra = wl.arms; doll.arms[1].rotation.x = wl.arms; doll.root.position.y += wl.y; }
+  const wl = wakePose(); // washed up facedown on the beach, then getting up (data/wake.ts)
+  if (wl) {
+    lean = wl.lean; ra = wl.arms; doll.arms[1].rotation.x = wl.arms; doll.root.position.y += wl.y;
+    doll.legs[0].rotation.x = doll.legs[1].rotation.x = wl.legs; doll.body.rotation.z = wl.tilt;
+  }
   if (doll.throwT > 0) { doll.throwT = Math.max(0, doll.throwT - dt); ra = -2.6 * Math.sin(doll.throwT / 0.3 * Math.PI); }
   doll.arms[0].rotation.x = ra;
   doll.body.rotation.x = lean;
-  doll.head.rotation.x = -lean * 0.5;
+  doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
+  doll.head.rotation.y = wl ? wl.turn : 0;
 }
 
 function stepTrees(dt) {
@@ -3874,7 +3878,7 @@ function stepCamera(dt) {
   } else {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
-    wakeK += ((intro.step === 'wake' && upT < 0 ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
+    wakeK += ((intro.step === 'wake' && upT < W.camOutAt ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
     camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK);
     camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK).add(actor.pos);
     camPos.lerp(camFocus.clone().add(camOff), Math.min(1, dt * 5));
@@ -4175,24 +4179,28 @@ function faceEachOther(n = gd) {
   actor.yaw = cheatCam(Math.atan2(n.pos.x - actor.pos.x, n.pos.z - actor.pos.z));
 }
 // ---- speech bubbles: short lines that type themselves; tap to finish a line, tap again for the next ----
+// opts.gift: the line that hands you the phone; opts.give: { line, item, to } a tool handed over on a line.
+// A hand-over waits until its line has typed out: the speaker tosses it to you, the New item card shows it,
+// and the talk carries on when you close the card.
 function startTalk(lines, opts = {}) {
   const who = opts.who || gd;
-  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, gift: opts.gift, give: opts.give, blip: 0, who };
+  const hand = [];
+  if (opts.gift !== undefined) hand.push({ line: opts.gift, id: 'phone', to: 'phone' });
+  if (opts.give) hand.push({ line: opts.give.line, id: opts.give.item, to: opts.give.to });
+  talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who };
   talkN.textContent = who.def.name; talkEl.classList.remove('hide', 'ready'); bumpEl(talkEl);
   talkTx.textContent = ''; joyEnd({ pointerId: joy.id }); hideHint();
-  if (talk.gift === 0) givePhone();
-  if (talk.give && talk.give.line === 0) giveTool(talk.give.item);
   (Sfx[who.B.voice] || Sfx.hoot)();
 }
+const handHere = () => talk && talk.hand.find(h => h.line === talk.i && !h.done);
 function nextTalk() {
-  if (!talk) return;
+  if (!talk || talk.wait) return;
   const line = talk.lines[talk.i];
   if (talk.shown < line.length) { talk.shown = line.length; talkTx.textContent = line; return; }
+  if (handHere()) { startHandOver(handHere()); return; }
   talk.i++; talk.shown = 0; Sfx.pop(3);
   if (talk.i >= talk.lines.length) { const end = talk.end; talk.who.speaking = false; talk = null; talkEl.classList.add('hide'); if (end) end(); return; }
   talkTx.textContent = ''; talkEl.classList.remove('ready'); bumpEl(talkEl);
-  if (talk.i === talk.gift) givePhone();
-  if (talk.give && talk.i === talk.give.line) giveTool(talk.give.item);
 }
 let talkBox = '';
 function stepTalk(dt) {
@@ -4204,7 +4212,8 @@ function stepTalk(dt) {
     const n = Math.floor(talk.shown); if (n !== was) { talkTx.textContent = line.slice(0, n); if ((talk.blip += n - was) >= 4) { talk.blip = 0; Sfx.blip(); } }
   }
   who.speaking = talk.shown < line.length;
-  talkEl.classList.toggle('ready', !who.speaking);
+  if (!who.speaking && !talk.wait && handHere()) startHandOver(handHere());
+  talkEl.classList.toggle('ready', !who.speaking && !talk.wait);
   // over their head, kept clear of the buttons at the top and the bar at the bottom
   const head = who.on && who.look.root.visible ? new THREE.Vector3(who.pos.x, who.look.root.position.y + who.B.r * who.B.talkY, who.pos.z) : new THREE.Vector3(actor.pos.x, actor.pos.y + 2.2, actor.pos.z);
   const [hx, hy] = screenOf(head);
@@ -4221,15 +4230,75 @@ function stepTalk(dt) {
 function givePhone() {
   if (intro.phone) return;
   intro.phone = true; hudKey = ''; stepHud(); bumpEl(phoneB); Sfx.phone(); buzz([10, 40, 10]);
-  popText('Phone!', new THREE.Vector3(actor.pos.x, actor.pos.y + 2.6, actor.pos.z), true);
   showPhoneDot();
 }
-// your guide hands you a tool (the opening's fire axe and ice pick): straight into its gear slot, never over a better one
-function giveTool(id) {
-  const slot = L.ITEMS[id] && L.ITEMS[id].gear; if (!slot || L.equipped(kit, slot)) return;
-  L.giveTool(kit, id); showTool(); hudKey = '';
-  popText(L.ITEMS[id].name + '!', new THREE.Vector3(actor.pos.x, actor.pos.y + 2.6, actor.pos.z), true);
-  Sfx.ding(); buzz([10, 40, 10]); log('intro.tool', { id });
+const owned = id => L.countOf(bar, id) > 0 || L.countOf(kit.gear, id) > 0;
+// a tool someone hands you: into your quick bar (you put it on yourself), or straight into its gear slot,
+// never over a better one. Nothing if you have it already (a reload part way through the opening).
+function giveItem(id, to) {
+  if (owned(id)) return;
+  if (to === 'bar') { if (L.addTo(bar, id, 1)) return; renderBar(); bar.forEach((q, k) => { if (q && q.id === id) bumpWhere('bar', k); }); }
+  else { const slot = L.ITEMS[id] && L.ITEMS[id].gear; if (!slot || L.equipped(kit, slot)) return; L.giveTool(kit, id); showTool(); bumpGear(); }
+  hudKey = ''; log('intro.item', { id, to });
+}
+// the New item card (src/view/itemCard.ts), reused for anything you're handed or find for the first time
+const card = createItemCard(document, data.tutorial.card);
+const PHONE_SVG = $('phoneb').querySelector('svg').outerHTML;
+function showCard(id, then) {
+  const ph = id === 'phone';
+  card.show({ icon: ph ? PHONE_SVG : itemSvg(id), name: ph ? data.tutorial.phone.name : L.nameOf(id), about: ph ? data.tutorial.phone.about : (L.ITEMS[id] && L.ITEMS[id].about) }, then);
+  Sfx.ding(); buzz([10, 40, 10]); log('card.show', { id });
+}
+// The speaker tosses it to you in a little arc, then it's yours and the card shows it. The talk waits.
+const handOvers = [];
+function handMesh(id) {
+  const g = new THREE.Group();
+  if (id === 'axe' || id === 'pick') {
+    const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 6), P.trunk, { line: 0.15 }); g.add(h);
+    const hd = id === 'axe' ? mesh(new THREE.BoxGeometry(0.07, 0.28, 0.2), P.fireAxe, { flat: true, line: 0.12 }) : mesh(new THREE.BoxGeometry(0.07, 0.07, 0.56), P.axe, { flat: true, line: 0.12 });
+    hd.position.set(0, 0.32, id === 'axe' ? 0.08 : 0); g.add(hd);
+    if (id === 'axe') { const e = mesh(new THREE.BoxGeometry(0.075, 0.05, 0.21), P.axe, { flat: true }); e.position.y = 0.16; hd.add(e); hd.position.z = 0.1; hd.rotation.x = Math.PI / 2; hd.position.y = 0.3; }
+  } else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
+  return g;
+}
+function startHandOver(h) {
+  if (!talk || talk.wait) return;
+  talk.wait = true; h.done = true;
+  const who = talk.who, from = new THREE.Vector3(who.pos.x, who.pos.y + who.B.r * 2.2, who.pos.z);
+  const m = handMesh(h.id); m.position.copy(from); scene.add(m); Sfx.whoosh();
+  handOvers.push({ m, from, t: 0, dur: C.HAND_TIME, done: () => {
+    scene.remove(m);
+    if (h.to === 'phone') givePhone(); else giveItem(h.id, h.to);
+    showCard(h.id, () => { if (!talk) return; talk.wait = false; nextTalk(); });
+  } });
+}
+function stepHandOvers(dt) {
+  for (let i = handOvers.length - 1; i >= 0; i--) {
+    const k = handOvers[i]; k.t += dt; const u = Math.min(1, k.t / k.dur);
+    const to = new THREE.Vector3(actor.pos.x, actor.pos.y + 1.1, actor.pos.z);
+    k.m.position.lerpVectors(k.from, to, u); k.m.position.y += Math.sin(u * Math.PI) * 1.1; // a little arc
+    k.m.rotation.z = u * Math.PI * 2.5; k.m.rotation.y = u * 1.5; k.m.scale.setScalar(1 - 0.4 * u);
+    if (u >= 1) { handOvers.splice(i, 1); k.done(); }
+  }
+}
+
+// ---- the tutorial pointer (src/view/coach.ts). Steps live in src/data/tutorial.ts; this finds their targets ----
+const coach = createCoach(document);
+let coachStep = null;
+const COACH_TARGETS = {
+  gearButton: () => gearB,
+  gearSlot: slot => gearOpen ? gslotsEl.children[L.gearIndex(slot)] && gslotsEl.children[L.gearIndex(slot)].firstElementChild : null,
+  barItem: id => { const k = bar.findIndex(q => q && q.id === id); return k >= 0 ? barEl.children[k] : null; },
+};
+function coachEl(target) { const [k, arg] = target.split(':'); return COACH_TARGETS[k] ? COACH_TARGETS[k](arg) : null; }
+function coachShow(id) { if (coachStep !== id) { coachStep = id; log('tutorial.step', { id }); } }
+function coachOff() { coachStep = null; coach.hide(); }
+// every frame: point at the step's target while it's on screen, else hide until it is
+function stepCoach() {
+  const st = coachStep && data.tutorial.steps[coachStep], el = st && coachEl(st.target);
+  const shown = el && !el.closest('.hide') && !card.on && !talkOn();
+  if (shown) coach.point(el, st.text); else if (coach.on) coach.hide();
+  if (coach.on) coach.follow();
 }
 // bare: a brand new island (no gear saved), where you wash up with nothing at all and your guide gives you your
 // first tool (Brandon, Dec 20). A save that already holds gear keeps it.
@@ -4246,11 +4315,36 @@ function wakeUp() {
   if (intro.step !== 'wake' || upT >= 0) return;
   if (wakeT < C.WAKE_LOCK) return; // still out cold: the first few seconds ignore taps
   log('intro.wake', {});
-  upT = 0; hideHint(); Sfx.pop(2); buzz(8); scareBirds();
+  upT = 0; hideHint(); Sfx.pop(2); buzz(8); // the birds go once your head starts to turn (data/wake.ts)
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
-  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startJob, give: guideData().gives && guideData().gives.hello }); }, true);
+  flyGuide(p.x, p.z, () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().hello, { end: startGear, give: guideData().gives && guideData().gives.hello }); }, true);
+}
+// the gear step: the axe he gave you is in your bar; the pointer shows you Gear, then where to drag it
+let gearedT = -1;
+function startGear() {
+  intro.step = 'gear'; gearedT = -1;
+  if (!owned('axe')) giveItem('axe', 'bar');
+  if (L.equipped(kit, 'axe')) { gearedT = 0; return; }
+  coachShow('gearButton');
+}
+function stepGear(dt) {
+  if (intro.step !== 'gear') return;
+  if (gearedT < 0) {
+    if (L.equipped(kit, 'axe')) { gearedT = 0; coachOff(); Sfx.ding(); log('tutorial.done', { id: 'equipAxe' }); return; }
+    coachShow(gearOpen ? 'equipAxe' : 'gearButton');
+    return;
+  }
+  // put on: a moment to see it land, then the Gear page closes and your guide tells you how tools work
+  gearedT += dt;
+  if (gearedT < C.GEARED_WAIT || talkOn() || card.on) return;
+  if (gearOpen) { closeSheet(); return; }
+  if (menuOpen || actor.mode !== 'walk' || voyage) return;
+  gearedT = -1e9; intro.step = 'job'; // the talk below ends in the job
+  const go = () => { faceEachOther(); Sfx.hoot(); startTalk(guideData().geared || [], { end: startJob }); };
+  const far = !gd.on || Math.hypot(gd.pos.x - actor.pos.x, gd.pos.z - actor.pos.z) > 3.6;
+  if (far) { const p = besideYou(); flyGuide(p.x, p.z, go); } else go();
 }
 function startJob() {
   intro.step = 'job'; jobFelled = false; showJob(true);
@@ -4298,6 +4392,7 @@ function nearGuide() {
 function chatGuide(n = gd) {
   if (n !== gd) return chatCast(n);
   faceEachOther(gd);
+  if (intro.step === 'gear') { const h = guideData().hello; startTalk([h[h.length - 1]]); return; }
   if (intro.step === 'job') { startTalk([guideData().nudge[gd.idleI++ % guideData().nudge.length]]); return; }
   const idle = L.castLines('owliver', 'idle', L.castHere(cast)); startTalk([idle[gd.idleI++ % idle.length]]);
 }
@@ -4318,16 +4413,19 @@ function stepIntro(dt, tt) {
       if (wakeT > Math.max(2.2, C.WAKE_LOCK) && upT < 0 && !wakeHinted) { wakeHinted = true; showHint(touchy ? 'Tap to wake up' : 'Press Space to wake up'); }
     }
     if (upT >= 0) {
-      upT += dt;
-      if (upT > 0.9 && upT - dt <= 0.9) say('Huh? Where am I...?', 2.2);
-      if (upT > 1.9 && upT - dt <= 1.9) { intro.step = 'meet'; meetGuide(); }
+      const was = upT; upT += dt;
+      const at = t => was < t && upT >= t;
+      if (at(W.birdsAt)) scareBirds();
+      W.coughs.forEach(c => { if (at(c)) coughSand(); });
+      if (at(W.sayAt)) say('Huh? Where am I...?', 2.2);
+      if (at(W.doneAt)) { intro.step = 'meet'; meetGuide(); }
     }
   }
   if (intro.step === 'job' && jobFelled && !talkOn() && actor.isl === 0 && actor.mode === 'walk' && !menuOpen && !voyage && !sleepOn() && !koOn() && !swing.on) startReward();
   // twice a second: the top row can change size (fonts arriving, a pill showing), so the quest pill and any tip follow it
   if ((jobPlaceT -= dt) <= 0) { jobPlaceT = 0.5; if (!jobEl.classList.contains('hide')) placeJob(); if (!hint.classList.contains('off')) placeHint(); }
   npcs.forEach(n => stepNpc(n, dt));
-  stepWakeBirds(dt);
+  stepWakeBirds(dt); stepHandOvers(dt); stepGear(dt); stepCoach();
 }
 // one castaway's frame: move (fly, walk, belly-slide), then pose the body: its gait while moving, a little idle
 // sway when not, a nod and a moving beak while talking, a squash on landing
@@ -4680,7 +4778,7 @@ function stepWakeBirds(dt) {
     if (b.flee === null || b.flee < 0) {
       if (b.flee !== null) b.flee = Math.min(0, b.flee + dt); // waiting its turn to go
       // on the ground: a quick peck now and then (at your head, or at the sand)
-      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe
+      if (b.pecker && b.flee === null) perchBird(b); // rides along as you breathe and turn your head
       // a peck eases down and back up (no snap): PECK_TIME seconds, then a rest until the next one
       const every = C.BIRD_PECK * (b.pecker ? 1 : 2.3), dur = C.PECK_TIME * (b.pecker ? 1 : 1.6), at = b.t % every;
       const pk = at < dur ? (1 - Math.cos(at / dur * Math.PI * 2)) / 2 : 0;
@@ -4700,11 +4798,29 @@ function stepWakeBirds(dt) {
 }
 
 // lying facedown, then pushing up onto your feet
-function wakeLean() {
+// Lying facedown (breathing), then getting up after the waking tap: the poses in data/wake.ts, eased between
+// (smoothstep), plus two coughs (a jerk forward, head down) and a shake once you're up.
+const W = data.wake;
+const ease = k => k * k * (3 - 2 * k);
+function wakePose() {
   if (intro.step !== 'wake') return null;
-  if (upT < 0) return { lean: 1.38, arms: -2.9, y: 0.02 * Math.sin(introT * 1.6) };
-  const k = Math.min(1, upT / 0.7), e = 1 - Math.pow(1 - k, 3);
-  return { lean: 1.38 * (1 - e) - 0.12 * Math.sin(k * Math.PI), arms: -2.9 * (1 - e), y: Math.sin(k * Math.PI) * 0.18 };
+  const K = W.keys;
+  if (upT < 0) { const p = K[0]; return { lean: p.lean, y: 0.02 * Math.sin(introT * 1.6) + 0.02, arms: p.arms, legs: p.legs, turn: p.turn, nod: 0, tilt: 0 }; }
+  let i = 0; while (i < K.length - 2 && upT >= K[i + 1].t) i++;
+  const a = K[i], b = K[i + 1], k = ease(Math.max(0, Math.min(1, (upT - a.t) / (b.t - a.t))));
+  const mix = f => a[f] + (b[f] - a[f]) * k;
+  const out = { lean: mix('lean'), y: mix('y') + 0.02 * (1 - Math.min(1, upT / K[1].t)), arms: mix('arms'), legs: mix('legs'), turn: mix('turn'), nod: 0, tilt: 0 };
+  for (const c of W.coughs) { const u = (upT - c) / W.cough.secs; if (u > 0 && u < 1) { const j = Math.sin(u * Math.PI); out.lean += W.cough.lean * j; out.nod += W.cough.head * j; out.y -= 0.02 * j; } }
+  const sh = (upT - W.shake.at) / W.shake.secs; if (sh > 0 && sh < 1) out.tilt = Math.sin(sh * Math.PI * 2 * W.shake.times) * W.shake.tilt * (1 - sh);
+  return out;
+}
+// a little puff of sand from your mouth on each cough
+function coughSand() {
+  const hp = new THREE.Vector3(); doll.head.getWorldPosition(hp);
+  const fx = Math.sin(actor.yaw), fz = Math.cos(actor.yaw);
+  for (let i = 0; i < W.cough.sand; i++) spawn('chip', hp.x + fx * 0.25, hp.y - 0.05, hp.z + fz * 0.25, fx * (0.8 + Math.random()) + (Math.random() - 0.5), 0.6 + Math.random() * 0.8, fz * (0.8 + Math.random()) + (Math.random() - 0.5), 0.6, P.sand);
+  spawn('puff', hp.x + fx * 0.3, hp.y, hp.z + fz * 0.3, fx * 0.6, 0.3, fz * 0.6, 0.6);
+  Sfx.huff(1.2); buzz(6);
 }
 function introStart(d) {
   const st = L.introFrom(d);
@@ -4712,7 +4828,8 @@ function introStart(d) {
   if (intro.step === 'wake') { startWake(!(d && d.kit)); return true; }
   // part way through: the guide waits beside the start for the job, or comes straight over with the phone
   const s = home().g.marks['@'][0], p = L.center(home().g, s.c, s.r);
-  if (intro.step === 'job') { const h = findGuideHome(); placeGuide(h.x, h.z, Math.atan2(p.x - h.x, p.z - h.z)); showJob(true); }
+  if (intro.step === 'gear') { const h = findGuideHome(); placeGuide(h.x, h.z, Math.atan2(p.x - h.x, p.z - h.z)); startGear(); }
+  else if (intro.step === 'job') { const h = findGuideHome(); placeGuide(h.x, h.z, Math.atan2(p.x - h.x, p.z - h.z)); showJob(true); }
   else if (intro.step === 'reward') { intro.step = 'job'; showJob(true); jobFelled = true; $('jobn').textContent = '1/1'; const h = findGuideHome(); placeGuide(h.x, h.z); }
   else { gd.home = findGuideHome(); placeGuide(gd.home.x, gd.home.z, 0); }
   return false;
@@ -4772,7 +4889,7 @@ function frame(now) {
   renderer.render(scene, camera);
   onFrame(now);
 }
-window.__ui = { get wakeBirds() { return wakeBirds; }, camera, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,

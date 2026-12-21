@@ -9,6 +9,8 @@ import { FrameRecorder } from '@qcfailed/kit/perf';
 import { createRules } from './core/rules';
 import { readSave, type SaveData } from './core/save';
 import { loadGameData } from './data';
+import { createCoach } from './view/coach';
+import { createItemCard } from './view/itemCard';
 import { startGame, type SaveStore } from './view/legacy/game.js';
 
 // Bad data throws here, at startup, with every problem listed.
@@ -83,6 +85,8 @@ startGame({
   L,
   data,
   store,
+  createCoach,
+  createItemCard,
   log: (name, values) => {
     logger.log(name, values);
   },

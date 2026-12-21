@@ -103,6 +103,8 @@ export const tuning = {
   WAKE_CAM_UP: 3.8, // camera height above you
   WAKE_CAM_BACK: 5.3, // ...and how far toward the screen (the normal camera is 11.5 and 11.5)
   WAKE_CAM_AHEAD: 0.6, // it looks at this far ahead of your middle, toward your head
+  HAND_TIME: 0.55, // seconds a handed-over item takes to arc from the giver to you (then the New item card)
+  GEARED_WAIT: 0.8, // seconds you see your axe land in its gear slot before the Gear page closes and he talks
   WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
   // The seeds the day's picks hash from (the same game day always gives the same island). Changing one
   // reshuffles every island's daily layout, so they live here, not in code.

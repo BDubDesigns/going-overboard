@@ -97,6 +97,8 @@ export const itemsSchema = z.object({
       dmg: positive.optional(),
       block: positive.optional(),
       dur: z.number().int().positive().optional(),
+      /** One line for the "New item!" card the first time someone hands it to you. */
+      about: z.string().optional(),
       fit: z.record(id, id).optional(),
       eat: z
         .object({ heal: positive.optional(), buff: id.optional(), secs: positive.optional() })
@@ -224,13 +226,16 @@ const castawaySchema = z.object({
   movedIn: lines.optional(),
   reward: lines.optional(),
   gift: count.optional(),
-  /** Tools the guide hands you: `line` is the line of `hello` (or `reward`) that hands `item` over. */
+  /** Tools the guide hands you: `line` is the line of `hello` (or `reward`) that hands `item` over,
+   *  into your quick bar (`to: 'bar'`, you put it on yourself) or straight into its gear slot. */
   gives: z
     .object({
-      hello: z.object({ line: count, item: id }).optional(),
-      reward: z.object({ line: count, item: id }).optional(),
+      hello: z.object({ line: count, item: id, to: z.enum(['bar', 'gear']) }).optional(),
+      reward: z.object({ line: count, item: id, to: z.enum(['bar', 'gear']) }).optional(),
     })
     .optional(),
+  /** The guide's lines once you've put on the tool he gave you to your bar (the opening's gear step). */
+  geared: lines.optional(),
   idle: lines,
   cross: z.record(id, z.record(id, lines)).optional(),
   quests: z
@@ -289,6 +294,34 @@ export const lookSchema = z.object({
 
 export const savesSchema = z.object({ key: id, everyS: positive });
 
+/** Getting up off the beach after the waking tap: poses on a timeline (src/data/wake.ts). */
+const wakePose = z.object({
+  t: nonNeg,
+  lean: z.number(),
+  y: nonNeg,
+  arms: z.number(),
+  legs: z.number(),
+  turn: z.number(),
+});
+export const wakeSchema = z.object({
+  keys: z.array(wakePose).min(2),
+  birdsAt: nonNeg,
+  camOutAt: nonNeg,
+  coughs: z.array(nonNeg),
+  cough: z.object({ secs: positive, lean: z.number(), head: z.number(), sand: count }),
+  shake: z.object({ at: nonNeg, secs: positive, tilt: nonNeg, times: count }),
+  sayAt: nonNeg,
+  doneAt: positive,
+});
+
+/** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
+ *  card. A step names its target by a key the view knows (`gearButton`, `gearSlot:axe`, ...). */
+export const tutorialSchema = z.object({
+  card: z.object({ title: id, ok: id }),
+  phone: z.object({ name: id, about: z.string() }),
+  steps: z.record(id, z.object({ target: id, text: z.string() })),
+});
+
 export const viewSchema = z.object({
   /** Cap on devicePixelRatio: cheap phones with 3x screens can't fill every pixel. */
   maxPixelRatio: z.number().min(1).max(4),
@@ -310,6 +343,8 @@ export const gameDataShape = z.object({
   saves: savesSchema,
   view: viewSchema,
   timing: timingSchema,
+  tutorial: tutorialSchema,
+  wake: wakeSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
 });

@@ -21,6 +21,8 @@ import { events, goalPay, goals, phone, tasks, unicornDefault } from './quests';
 import { saves } from './saves';
 import type { GameData, GameDataInput } from './schema';
 import { tuning } from './tuning';
+import { tutorial } from './tutorial';
+import { wake } from './wake';
 import { parseGameData } from './validate';
 import { ground, heights, maps, unicornNames } from './world';
 
@@ -38,6 +40,8 @@ export const rawGameData: GameDataInput = {
   saves,
   view: { maxPixelRatio: 2 },
   timing: { maxStepS: 0.1 },
+  tutorial,
+  wake,
   logs,
 };
 

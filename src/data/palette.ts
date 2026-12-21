@@ -45,6 +45,7 @@ export const palette: GameDataInput['look']['palette'] = {
   bird: 0xb98a5e, // the little beach birds
   birdBelly: 0xfff4e4,
   beak: 0x4a2850,
+  phoneCase: 0xe9ddff, // the phone as it's tossed to you
   ink: 0x4a2850,
   sail: 0xfff6fb,
   flower1: 0xffe577,

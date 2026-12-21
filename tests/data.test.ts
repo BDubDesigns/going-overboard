@@ -38,11 +38,20 @@ describe('game data', () => {
       ...rawGameData,
       castaways: { ...cs, castaways: { ...cs.castaways, owliver: { ...owl, gives } } },
     });
-    expect(() => parseGameData(withGives({ hello: { line: 3, item: 'wood' } }))).toThrow(
+    expect(() => parseGameData(withGives({ hello: { line: 3, item: 'wood', to: 'bar' } }))).toThrow(
       /"wood" isn't gear/,
     );
-    expect(() => parseGameData(withGives({ reward: { line: 99, item: 'pick' } }))).toThrow(
-      /no line 99 in reward/,
+    expect(() =>
+      parseGameData(withGives({ reward: { line: 99, item: 'pick', to: 'gear' } })),
+    ).toThrow(/no line 99 in reward/);
+  });
+
+  it('fails loudly when getting up off the beach does not end standing', () => {
+    const keys = rawGameData.wake.keys.map((k, i, all) =>
+      i === all.length - 1 ? { ...k, lean: 0.3 } : k,
+    );
+    expect(() => parseGameData({ ...rawGameData, wake: { ...rawGameData.wake, keys } })).toThrow(
+      /standing upright/,
     );
   });
 

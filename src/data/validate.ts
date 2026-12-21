@@ -75,6 +75,21 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (!(id in creatures)) issue(['creatures', 'creatureIds', i], `"${id}" isn't a creature`);
   });
 
+  // Getting up off the beach: keys in time order from 0, ending upright, all before control comes back.
+  const { wake } = data;
+  wake.keys.forEach((k, i) => {
+    const prev = wake.keys[i - 1];
+    if (i === 0 ? k.t !== 0 : prev !== undefined && k.t <= prev.t)
+      issue(['wake', 'keys', i, 't'], 'keys start at 0 and go forward in time');
+  });
+  const end = wake.keys[wake.keys.length - 1];
+  if (end && (end.lean !== 0 || end.y !== 0 || end.arms !== 0 || end.legs !== 0 || end.turn !== 0))
+    issue(['wake', 'keys'], 'the last pose is standing upright (all zeros)');
+  if (end && end.t > wake.doneAt)
+    issue(['wake', 'doneAt'], 'control comes back after the last pose');
+  if (wake.shake.at + wake.shake.secs > wake.doneAt)
+    issue(['wake', 'shake'], 'the shake ends before control comes back');
+
   // Castaways: exactly one guide comes first; gaits, quest gifts and crossovers are real.
   const { castaways, gaits } = data.castaways;
   const firsts = Object.entries(castaways).filter(([, c]) => c.first);
