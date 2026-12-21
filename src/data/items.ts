@@ -9,6 +9,7 @@ export const gear: GameDataInput['items']['gear'] = [
   { id: 'pick', name: 'Pickaxe', job: 'Mines rocks', on: 'rock', only: 'a pickaxe' },
   { id: 'weapon', name: 'Weapon', job: 'Bonks crabs and Bogdogs', on: 'crab', only: 'a weapon' },
   { id: 'armor', name: 'Armor', job: 'Takes some of each hit', on: null, only: 'armor' },
+  { id: 'shovel', name: 'Shovel', job: 'Digs up stumps', on: 'stump', only: 'a shovel' },
 ];
 
 /* The workbench catalog. Add a row here (and, if you like, a look in the view's LOOKS) and it shows up
@@ -191,6 +192,14 @@ export const items: GameDataInput['items']['items'] = {
   leather: { name: 'Leather', tier: 'drop' },
   bogCooked: { name: 'Bog roast', tier: 'food', eat: { heal: C.HEAL_BOG } },
   throne: { name: 'Throne', tier: 'one' },
+  // Dec 21 (Brandon): the first shovel is a shuffleboard cue off the cruise ship's sun deck with a scoop
+  // taped to the end. Owliver hands it over with the plaza job; it digs up a stump in DIG_TIME seconds.
+  shovel: {
+    name: 'Shovelboard',
+    tier: 'one',
+    gear: 'shovel',
+    about: 'A shuffleboard cue from the sun deck, with a scoop taped on. Digs up stumps. Slowly.',
+  },
   plazaSign: {
     name: 'Plaza sign',
     tier: 'one',

@@ -38,30 +38,34 @@ test('where you wash up: open ground round you on every new island', () => {
   }
 });
 
-// Brandon, Dec 21: a tree between the camera and you (or Owliver) blocked the opening. Through the close-up,
-// the get-up and Owliver's hello, nothing stands between the camera and either of you.
+// Brandon, Dec 21: a tree between the camera and you (or Owliver) blocked the opening. Trees and rocks may stand
+// close round the little open patch where you wash up, but through the close-up, the get-up and Owliver's hello
+// nothing solid stays between the camera and either of you: a tree in the way goes see-through.
 test('the opening: the camera always sees you and Owliver', () => {
   for (const seed of [1, 2, 3, 77, 4242, 9001]) {
     const g = boot(undefined, { seed });
     const { ui, frame, w } = g, V = () => new w.THREE.Vector3();
-    // a tree's crown or a rock as a ball; does the line from the camera to a point pass through it?
+    // a tree's crown or a rock as a ball; a see-through tree doesn't count
     const balls = () => [
-      ...ui.trees.filter(t => t.isl === 0 && t.pivot.visible).map(t => { const p = V(); t.crown.getWorldPosition(p); const s = t.crown.scale.x; p.y += 0.6 * s; return { p, r: 1.25 * s, what: 'tree ' + t.cell.c + ',' + t.cell.r }; }),
+      ...ui.trees.filter(t => t.isl === 0 && t.pivot.visible && (t.alpha === undefined || t.alpha > 0.6)).map(t => { const p = V(); t.crown.getWorldPosition(p); const s = t.crown.scale.x; p.y += 0.6 * s; return { p, r: 1.25 * s, what: 'tree ' + t.cell.c + ',' + t.cell.r }; }),
       ...ui.rocks.filter(rk => rk.isl === 0 && rk.cell && rk.root.visible).map(rk => { const p = rk.root.position.clone(); p.y += 0.35; return { p, r: 0.75, what: 'rock ' + rk.cell.c + ',' + rk.cell.r }; }),
     ];
     const blocked = (a, b) => balls().find(({ p, r }) => {
       const ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
       return a.clone().addScaledVector(ab, t).distanceTo(p) < r;
     });
-    const head = n => { const p = V(); n.getWorldPosition(p); return p; };
+    let run = 0, worst = null; // frames in a row something solid has been in the way (it gets a moment to fade)
     const check = when => {
-      const cam = ui.camera.position.clone(), me = head(ui.doll.head), b = blocked(cam, me);
-      assert(!b, 'seed ' + seed + ', ' + when + ': the camera sees you (' + (b && b.what) + ' in the way)');
-      if (ui.gd.on && ui.gd.look && ui.gd.look.root.visible) { const o = ui.gd.pos.clone(); o.y += 1; const b2 = blocked(cam, o); assert(!b2, 'seed ' + seed + ', ' + when + ': the camera sees Owliver (' + (b2 && b2.what) + ')'); }
+      const cam = ui.camera.position.clone(), me = V(); ui.doll.head.getWorldPosition(me);
+      let b = blocked(cam, me);
+      if (!b && ui.gd.on && ui.gd.look && ui.gd.look.root.visible) { const o = ui.gd.pos.clone(); o.y += 1; b = blocked(cam, o); }
+      run = b ? run + 1 : 0;
+      if (b) worst = when + ': ' + b.what;
+      assert(run < 25, 'seed ' + seed + ', ' + worst + ' stays in the way of the camera');
     };
-    frame(30); check('lying there');
-    for (let i = 0; i < 400 && ui.intro.step === 'wake'; i++) { if (i === 200) ui.wakeUp(); frame(); if (ui.lookOpen) ui.finishLook(); if (i > 200 && i % 10 === 0) check('getting up'); }
-    for (let i = 0; i < 900 && !(ui.talk && ui.talk.i >= 2); i++) { frame(); if (i % 10 === 0) check('Owliver flies in'); if (ui.card.on) ui.card.close(); else if (ui.talk && !ui.talk.wait && i % 30 === 0) ui.nextTalk(); }
+    for (let i = 0; i < 30; i++) { frame(); check('lying there'); }
+    for (let i = 0; i < 400 && ui.intro.step === 'wake'; i++) { if (i === 200) ui.wakeUp(); frame(); if (ui.lookOpen) ui.finishLook(); check('getting up'); }
+    for (let i = 0; i < 900 && !(ui.talk && ui.talk.i >= 2); i++) { frame(); check('Owliver flies in'); if (ui.card.on) ui.card.close(); else if (ui.talk && !ui.talk.wait && i % 30 === 0) ui.nextTalk(); }
     assert(ui.talk, 'seed ' + seed + ': Owliver says hello');
     assert.strictEqual(g.errs.length, 0, g.errs.join(' | '));
   }

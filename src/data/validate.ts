@@ -124,6 +124,7 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
   if (data.plaza.size % 2 !== 1)
     issue(['plaza', 'size'], 'the plaza needs a middle tile (an odd size)');
   if (data.plaza.give >= data.plaza.ask.length) issue(['plaza', 'give'], 'no such line');
+  if (data.plaza.shovel >= data.plaza.ask.length) issue(['plaza', 'shovel'], 'no such line');
 
   const onTabs = avatar.tabs.flatMap((t) => t.parts.map((r) => r.part));
   for (const k of Object.keys(lists))

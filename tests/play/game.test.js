@@ -337,7 +337,7 @@ const gb=doc.getElementById('gearb');assert(!gb.classList.contains('hide'),'Gear
 gb.dispatchEvent(new w.Event('pointerdown',{bubbles:true,cancelable:true}));frame(2);
 assert(ui.gearOpen&&!doc.getElementById('gear').classList.contains('hide'),'gear sheet opens');
 assert(doc.getElementById('hearts').classList.contains('hide')&&gb.classList.contains('hide'),'hearts and the Gear button step aside for the sheet');
-let gs=[...doc.querySelectorAll('#gslots .slot')];assert.strictEqual(gs.length,4,'four gear slots (armor since toy 14)');
+let gs=[...doc.querySelectorAll('#gslots .slot')];assert.strictEqual(gs.length,5,'five gear slots (armor since toy 14, shovel since Dec 21)');
 assert(/Sturdy axe/.test(gs[0].getAttribute('aria-label'))&&/Pickaxe/.test(gs[1].getAttribute('aria-label'))&&/empty.*paws/.test(gs[2].getAttribute('aria-label')),'sturdy axe and pickaxe on, weapon empty');
 assert(/paws/.test(doc.getElementById('gearfoot').textContent),'says you bonk with your paws for now');
 ui.clearBar();ui.renderBar();
@@ -352,7 +352,7 @@ doc.querySelectorAll('#bar .slot')[ui.bar.findIndex(q=>q&&q.id==='pick')].click(
 assert(L.equipped(ui.kit,'pick')==='pick'&&!has('pick'),'tap it in your bar: it goes back on');
 frame(3);assert(ui.doll.tool==='pick'&&ui.doll.pickHead.visible,'facing a rock: the pickaxe is in hand');
 swingAt(rk,()=>rk.s.left<left0);assert(rk.s.left<left0,'mines again');frame(60);
-t=nearestOf(ui.trees);approach(t);frame(3);assert(ui.doll.tool==='axe'&&ui.doll.axe2.visible&&!ui.doll.pickHead.visible,'walk up to a tree: the sturdy axe comes out by itself');
+t=nearestOf(ui.trees);approach(t);for(let i=0;i<5&&!(ui.target&&ui.target.h===t);i++)steer(t.x,t.z,0.9-i*0.1,60);frame(3);assert(ui.doll.tool==='axe'&&ui.doll.axe2.visible&&!ui.doll.pickHead.visible,'walk up to a tree: the sturdy axe comes out by itself');
 // claw gloves: 2 claws at the workbench
 ui.clearBar();ui.gain('claw',2);goTo(B.cell.c,B.cell.r);steer(B.x,B.z,1.3,80);frame(2);tap();frame(2);
 assert(!btn('gloves').disabled,'claw gloves craftable from 2 claws');btn('gloves').click();frame(2);
@@ -442,7 +442,7 @@ assert.deepStrictEqual(errs,[]);log('stats.renders',stats.renders,'errors',errs.
  const seat=new THREE.Vector3();U.seat.getWorldPosition(seat);assert(ui.doll.root.position.distanceTo(seat)<0.05,'you sit in the saddle');
  assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Hop off','the button hops you off');
  // much faster than walking
- {let lane=11;for(let c=4;c<H.w-4;c++){if([14,13,12,11,10,9].every(r=>L.walkTile(H,c,r)&&L.walkTile(H,c-1,r)&&L.walkTile(H,c+1,r))){lane=c;break;}}goTo(lane,14);} // an open lane north (the layout depends on the island's seed)
+ {let lane=null;for(let r0=14;r0>=8&&!lane;r0--)for(let c=3;c<H.w-3&&!lane;c++){if([0,1,2,3,4,5].every(k=>[-1,0,1].every(dc=>L.walkTile(H,c+dc,r0-k)&&ui.islands[0].onFoot(c+dc,r0-k))))lane={c,r:r0};}assert(lane,'an open lane north');goTo(lane.c,lane.r);} // an open lane north (the layout depends on the island's seed, and saplings sprout at random)
 let z0=A.pos.z;key('w',true);frame(60);key('w',false);const rode=Math.abs(A.pos.z-z0);frame(40);
  assert(rode>C.SPEED*60*0.016*1.4,'riding covers ground fast ('+rode.toFixed(1)+' in a second; walking is '+C.SPEED+')');
  assert(Math.hypot(U.pos.x-A.pos.x,U.pos.z-A.pos.z)<1e-6,'your unicorn is where you are');

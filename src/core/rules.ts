@@ -720,7 +720,7 @@ export function createRules(data: GameData) {
   // kit.wear lists what your unicorn wears. kit.dur: hits left on each piece of armor you own, by item id
   // (kept here, not on the stack, so moving it between bar, gear and chest never loses it).
   const newKit = (): Kit => ({
-    gear: [{ id: 'axe', n: 1 }, { id: 'pick', n: 1 }, null, null],
+    gear: GEAR.map((g) => (g.id === 'axe' || g.id === 'pick' ? { id: g.id, n: 1 } : null)),
     wear: [],
     dur: {},
   });
@@ -1632,16 +1632,17 @@ export function createRules(data: GameData) {
       .replace('{act}', v?.touch ? speech.actTouch : speech.actKeys)
       .replace('{dir}', v?.dir || speech.dirDefault);
   }
-  // can this castaway turn up now? st: { phone, counts, here: [ids already on your island] }
+  // can this castaway turn up now? st: { phone, plaza (it's up), counts, here: [ids already on your island] }
   function castGate(
     id: string,
-    st?: { phone?: boolean; counts?: Record<string, number>; here?: string[] },
+    st?: { phone?: boolean; plaza?: boolean; counts?: Record<string, number>; here?: string[] },
   ): boolean {
     const c = CASTAWAYS[id];
     if (!c) return false;
     if (c.first) return true;
     const g = c.gate ?? {};
     if (g.phone && !st?.phone) return false;
+    if (g.plaza && !st?.plaza) return false;
     for (const [k, n] of Object.entries(g.counts ?? {}))
       if ((st?.counts?.[k] ?? 0) < n) return false;
     const here = st?.here ?? [];

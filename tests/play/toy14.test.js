@@ -32,7 +32,7 @@ assert.strictEqual(L.hitsText(crab),'1 heart, sometimes 1½');assert.strictEqual
  const g=L.newHealth();g.hp=4.5;g.calm=99;g.heal=0;for(let t=0;t<C.HEAL_EVERY+1;t+=0.5)L.tickHealth(g,0.5,false);assert.strictEqual(g.hp,5,'healing never goes past full');}
 
 // ---- armor ----
-assert.deepStrictEqual(L.GEAR.map(g=>g.id),['axe','pick','weapon','armor'],'a fourth gear slot');
+assert.deepStrictEqual(L.GEAR.map(g=>g.id),['axe','pick','weapon','armor','shovel'],'a fourth gear slot (and a shovel since Dec 21)');
 assert.strictEqual(L.gearOf('shellArmor'),'armor');assert.strictEqual(L.capOf('shellArmor'),1);
 assert.deepStrictEqual(L.CATALOG.shellArmor.cost,{shellIntact:1,shellCracked:4});assert.deepStrictEqual(L.CATALOG.shellArmor.fix,{shellCracked:2},'cheap to fix: 2 cracked shells');
 assert(L.recipesIn('tools').includes('shellArmor'),'on the Tools tab');
@@ -59,7 +59,7 @@ assert(L.recipesIn('tools').includes('shellArmor'),'on the Tools tab');
  const i=b.findIndex(q=>q&&q.id==='shellArmor');assert.strictEqual(L.equip(b,i,k),'ok');assert(L.armorOn(k)==='shellArmor'&&L.durOf(k,'shellArmor')===6,'back on, same wear');}
 // kits load (missing parts are filled as src/core/save.ts fills them); wear is clamped
 const kitFrom=o=>L.kitFrom({gear:[],wear:[],dur:{},...o});
-{const k=kitFrom({gear:[{id:'axe2',n:1},{id:'pick',n:1},{id:'gloves',n:1}],wear:['crown']});assert(k.gear.length===4&&k.gear[3]===null&&k.gear[2].id==='gloves'&&k.wear[0]==='crown','a toy 13 kit: no armor');
+{const k=kitFrom({gear:[{id:'axe2',n:1},{id:'pick',n:1},{id:'gloves',n:1}],wear:['crown']});assert(k.gear.length===L.GEAR.length&&k.gear[3]===null&&k.gear[2].id==='gloves'&&k.wear[0]==='crown','a toy 13 kit: no armor');
  const k2=kitFrom({gear:[null,null,null,{id:'shellArmor',n:1}],dur:{shellArmor:99,nope:3}});assert.deepStrictEqual(k2.dur,{shellArmor:C.SHELL_DUR},'wear is clamped');
  const k3=kitFrom({gear:[null,null,null,{id:'gloves',n:1}]});assert.strictEqual(k3.gear[3],null,'only armor goes in the armor slot');
  assert.strictEqual(L.dropOn([{id:'gloves',n:1}],0,k3.gear,3,id=>L.fitsGear(3,id)),'no');}
@@ -76,7 +76,7 @@ const g=boot({intro:INTRO_DONE,kit:{gear:[{id:'axe',n:1},{id:'pick',n:1},{id:'gl
 const {ui,doc,frame}=g;ui.newsOff=true;ui.flintOff=true;ui.bogOff=true;ui.crabPause=true;
 const $=id=>doc.getElementById(id),H=ui.health;
 assert(!g.errs.length,g.errs.join());
-assert.strictEqual(ui.kit.gear.length,4,'a toy 13 save loads with an empty armor slot');
+assert.strictEqual(ui.kit.gear.length,ui.L.GEAR.length,'a toy 13 save loads with an empty armor slot');
 const hearts=()=>({full:doc.querySelectorAll('#hearts .h:not(.off):not(.half)').length,half:doc.querySelectorAll('#hearts .h.half').length,off:doc.querySelectorAll('#hearts .h.off').length});
 // a big pinch, naked: 1½ hearts, shown as a half heart
 const cr=ui.crabs[0];ui.hitRand=()=>0;H.safe=0;ui.hurtYou(cr,1,0,1);
@@ -105,9 +105,9 @@ ui.hitRand=()=>1;H.safe=0;ui.hurtYou(cr,1,0,1);
 assert.strictEqual(H.hp,4.5,'armor takes half a heart off the pinch');assert.strictEqual(ui.kit.dur.shellArmor,C.SHELL_DUR-1,'one hit used');
 assert(/took half a heart off that/.test($('hint').textContent),$('hint').textContent);
 ui.hitRand=()=>0;H.safe=0;ui.hurtYou(cr,1,0,1);assert.strictEqual(H.hp,3.5,'a big pinch through armor: 1');
-// the Gear screen: four slots, the armor slot shows its wear
+// the Gear screen: a slot per job, the armor slot shows its wear
 ui.openGear();frame();
-const gs=[...doc.querySelectorAll('#gslots .slot')];assert.strictEqual(gs.length,4);
+const gs=[...doc.querySelectorAll('#gslots .slot')];assert.strictEqual(gs.length,ui.L.GEAR.length);
 assert(gs[3].querySelector('.dur s')&&/hits left/.test(gs[3].getAttribute('aria-label')),'wear bar and label: '+gs[3].getAttribute('aria-label'));
 assert.strictEqual(gs[3].querySelector('.dur s').style.width,Math.round((C.SHELL_DUR-2)/C.SHELL_DUR*100)+'%');
 assert(/Armor/.test(doc.querySelector('#gslots').textContent));

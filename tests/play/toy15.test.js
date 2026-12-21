@@ -31,16 +31,17 @@ assert.strictEqual(L.castQuest('payne').give,'throne');
 // gate: phone and a bonked crab
 assert(!L.castGate('payne',{phone:false,counts:{crab:5}}),'no phone: not yet');
 assert(!L.castGate('payne',{phone:true,counts:{}}),'no crab yet: not yet');
-assert(L.castGate('payne',{phone:true,counts:{crab:1}}),'phone and a crab: he can come');
+assert(!L.castGate('payne',{phone:true,counts:{crab:1}}),'phone and a crab, but no plaza yet: not yet');
+assert(L.castGate('payne',{phone:true,plaza:true,counts:{crab:1}}),'phone, a crab and the plaza: he can come');
 assert(L.castGate('owliver',{}),'Owliver is always here');
-assert.strictEqual(L.castNext({},{phone:true,counts:{crab:1}},()=>0.99),'payne');
+assert.strictEqual(L.castNext({},{phone:true,plaza:true,counts:{crab:1}},()=>0.99),'payne');
 assert.strictEqual(L.castNext({},{phone:true,counts:{}}),null);
-assert.strictEqual(L.castNext({payne:{at:'home'}},{phone:true,counts:{crab:1}}),null,'nobody left to come (for now)');
+assert.strictEqual(L.castNext({payne:{at:'home'}},{phone:true,plaza:true,counts:{crab:1}}),null,'nobody left to come (for now)');
 // one at a time: a made-up second castaway waits until the Emperor has moved in
 L.CASTAWAYS.testo={name:'Testo',body:{kind:'penguin'},gate:{},friend:{tiers:[{id:'unlock',quest:null}]},quests:{}};L.CAST_IDS.push('testo');
-assert.strictEqual(L.castNext({payne:{at:'quest'}},{phone:true,counts:{crab:1}}),null,'one castaway at a time');
-assert.strictEqual(L.castNext({payne:{at:'home'}},{phone:true,counts:{crab:1}}),'testo','the next one once he has moved in');
-const picks=new Set();for(let i=0;i<20;i++)picks.add(L.castNext({},{phone:true,counts:{crab:1}},()=>i/20));assert(picks.size===2,'random order');
+assert.strictEqual(L.castNext({payne:{at:'quest'}},{phone:true,plaza:true,counts:{crab:1}}),null,'one castaway at a time');
+assert.strictEqual(L.castNext({payne:{at:'home'}},{phone:true,plaza:true,counts:{crab:1}}),'testo','the next one once he has moved in');
+const picks=new Set();for(let i=0;i<20;i++)picks.add(L.castNext({},{phone:true,plaza:true,counts:{crab:1}},()=>i/20));assert(picks.size===2,'random order');
 L.CAST_IDS.pop();delete L.CASTAWAYS.testo;
 // crossover lines only once both are here
 const oIdle=L.castLines('owliver','idle',['owliver']),oIdle2=L.castLines('owliver','idle',['owliver','payne']);

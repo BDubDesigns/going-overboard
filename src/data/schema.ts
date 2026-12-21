@@ -75,14 +75,14 @@ export const worldSchema = z.object({
   }),
 });
 
-const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor']);
+const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor', 'shovel']);
 export const itemsSchema = z.object({
   gear: z.array(
     z.object({
       id: gearSlot,
       name: id,
       job: id,
-      on: z.enum(['tree', 'rock', 'crab']).nullable(),
+      on: z.enum(['tree', 'rock', 'crab', 'stump']).nullable(),
       only: id,
     }),
   ),
@@ -234,6 +234,8 @@ const castawaySchema = z.object({
   gate: z
     .object({
       phone: z.boolean().optional(),
+      /** only once the plaza is up (Brandon, Dec 21) */
+      plaza: z.boolean().optional(),
       counts: z.record(id, count).optional(),
       after: z.array(id).optional(),
     })
@@ -389,9 +391,12 @@ export const plazaSchema = z.object({
   size: z.number().int().min(3),
   sign: id,
   wait: nonNeg,
+  unicornAfter: z.boolean(),
   ask: lines,
   give: count,
+  shovel: count,
   again: lines,
+  againShovel: lines,
   built: lines,
   pill: id,
   build: z.object({ touch: id, keys: id }),
