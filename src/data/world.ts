@@ -109,5 +109,7 @@ export const wild: GameDataInput['world']['wild'] = {
   flowers: [4, 7], // flower patches
   apart: 4, // cluster centres at least this far apart (tiles)
   clear: 2, // tiles kept clear round the start and the workbench
+  // open ground round where you wash up, in tiles (Brandon, Dec 21: a tree right beside you blocked the opening)
+  wake: { side: 4, behind: 2, toCamera: 5 },
   nearStart: [2, 5], // at least two trees this near the start (for the first job: chop a tree)
 };

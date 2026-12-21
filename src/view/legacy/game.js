@@ -4461,17 +4461,7 @@ function ensureLook(n) {
 }
 function ensureGuide() { ensureLook(gd); }
 // the sand tile nearest your start that isn't by the dock: where you wash up
-function findWakeSpot() {
-  const g = home().g, s = g.marks['@'][0], dock = g.marks.D || [];
-  let best = null, bd = 1e9;
-  for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
-    if (L.groundOf(g, c, r) !== 'sand' || L.isSolid(g, c, r) || !L.walkTile(g, c, r)) continue;
-    if (dock.some(k => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) continue;
-    if (!home().onFoot(c, r)) continue;
-    const d = Math.hypot(c - s.c, r - s.r); if (d < bd) { bd = d; best = { c, r }; }
-  }
-  return L.center(g, best.c, best.r);
-}
+function findWakeSpot() { const g = home().g, k = L.wakeSpot(g, home().onFoot); return L.center(g, k.c, k.r); } // the island's layout keeps the ground round it open
 // where the guide waits once the opening is over: open grass beside the workbench
 function findGuideHome() {
   const g = home().g, s = g.marks['@'][0];

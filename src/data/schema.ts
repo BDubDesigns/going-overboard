@@ -70,6 +70,7 @@ export const worldSchema = z.object({
     flowers: fromTo,
     apart: positive,
     clear: z.number().int().min(0),
+    wake: z.object({ side: count, behind: count, toCamera: count }),
     nearStart: fromTo,
   }),
 });

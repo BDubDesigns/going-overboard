@@ -33,7 +33,9 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
   lays out its own trees (groves of green or blossom trees, and lone ones), rock piles and flower patches on
   the grid from the island's seed, with each tree its own size and turn. The save keeps the seed, so the
   island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
-  and the river bank stay clear, and a couple of trees stand near where you wake up.
+  and the river bank stay clear, and a couple of trees stand near the start.
+- The beach where you wash up, from the waterline a few tiles inland and out to the sides, never gets a tree or
+  a rock, so nothing comes between the camera and you or Owliver during the opening.
 
 ## The plaza
 

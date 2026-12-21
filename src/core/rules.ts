@@ -240,6 +240,37 @@ export function createRules(data: GameData) {
      blocker is spaced (never touching another), never walls any tile off and never cuts the way to the dock;
      the start, the workbench and the river bank keep clear ground; a couple of trees stand near the start. */
   const HOME_SEED = 1; // the layout of an island saved before seeds (and the tests' default)
+  /** Where you wash up on a brand new island: the sand tile nearest the start that you can walk on, off
+   *  the dock (and the tile round it). `foot` says which tiles you can reach on foot. */
+  function wakeSpot(g: Grid, foot: (c: number, r: number) => boolean): Cell | null {
+    const s = g.marks['@']?.[0];
+    if (!s) return null;
+    const dock = g.marks['D'] ?? [];
+    let best: Cell | null = null;
+    let bd = Infinity;
+    for (let r = 0; r < g.h; r++)
+      for (let c = 0; c < g.w; c++) {
+        if (groundOf(g, c, r) !== 'sand' || !walkTile(g, c, r) || !foot(c, r)) continue;
+        if (dock.some((k) => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) continue;
+        const d = Math.hypot(c - s.c, r - s.r);
+        if (d < bd) {
+          bd = d;
+          best = { c, r };
+        }
+      }
+    return best;
+  }
+  /** The open ground round where you wash up (data.world.wild.wake): no tree or rock ever stands in it, so
+   *  the close-up camera, the birds, picking your look and getting up all have room. */
+  function inWakeZone(spot: Cell | null, k: Cell): boolean {
+    const z = data.world.wild.wake;
+    return (
+      !!spot &&
+      Math.abs(k.c - spot.c) <= z.side &&
+      k.r - spot.r >= -z.behind &&
+      k.r - spot.r <= z.toCamera
+    );
+  }
   function homeMap(seed: number): string[] {
     const Wd = data.world.wild;
     const rows = maps.home.map((row) => row.split(''));
@@ -261,8 +292,9 @@ export function createRules(data: GameData) {
       for (let c = 0; c < g.w; c++)
         if (rows[r]?.[c] === 'g' && foot[`${c},${r}`]) open.push({ c, r });
     const river = g.marks['r'] ?? [];
+    const wake = wakeSpot(g, (c, r) => !!foot[`${c},${r}`]);
     const kept = (k: Cell): boolean =>
-      [start, bench].some((m) => m !== undefined && cheb(k, m) <= Wd.clear);
+      [start, bench].some((m) => m !== undefined && cheb(k, m) <= Wd.clear) || inWakeZone(wake, k);
     // the river bank stays open, so your unicorn always has room to land a leap
     const bank = (k: Cell): boolean => river.some((m) => cheb(k, m) <= 2);
     let reach = reachCount(g, start.c, start.r);
@@ -1691,6 +1723,8 @@ export function createRules(data: GameData) {
     MAPS: { ...maps, home: homeMap(HOME_SEED) },
     HOME_SEED,
     homeMap,
+    wakeSpot,
+    inWakeZone,
     newSeed,
     HEIGHT,
     joyVec,

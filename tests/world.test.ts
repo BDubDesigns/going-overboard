@@ -43,6 +43,11 @@ describe('the home island lays out from its seed (Dec 21)', () => {
       );
       expect(near.length).toBeGreaterThanOrEqual(2);
       expect(blockers.length).toBeGreaterThanOrEqual(W.groves[0] * 2);
+      // where you wash up has open ground round it (Brandon, Dec 21)
+      const foot0 = L.landFrom(g, (marks('@')[0] as Cell).c, (marks('@')[0] as Cell).r);
+      const wake = L.wakeSpot(g, (c, r) => !!foot0[`${String(c)},${String(r)}`]);
+      expect(wake).not.toBeNull();
+      expect(blockers.filter((k) => L.inWakeZone(wake, k))).toEqual([]);
       for (const k of blockers) {
         expect(cheb(k, start)).toBeGreaterThan(W.clear);
         expect(cheb(k, bench)).toBeGreaterThan(W.clear);
