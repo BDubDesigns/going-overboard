@@ -1145,7 +1145,7 @@ function makeDoll() {
     body.add(g); return g;
   });
   // tools in the right hand (arms[0] is the doll's right, on -x when facing +z)
-  const grip = new THREE.Group(); grip.position.y = -0.3; grip.rotation.x = Math.PI / 4; arms[0].add(grip);
+  const grip = new THREE.Group(); grip.position.y = -0.3; grip.rotation.x = -C.TOOL_CARRY_TILT; arms[0].add(grip); // poseDoll tilts it
   const handle = mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.55, 6), P.trunk, { line: 0.15 }); handle.rotation.x = Math.PI / 2; handle.position.z = 0.22; grip.add(handle);
   // the heads are the icons' own outlines (toolHead), turned so the handle runs forward and the blade hangs down
   const inGrip = g => { g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); g.position.set(0, 0, 0.44); grip.add(g); return g; };
@@ -1174,7 +1174,7 @@ function makeDoll() {
   // they're on, so a helmet nods with the head and a chest plate leans with the body.
   const sock = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const sockets = { head: sock(headG, 0, 0, 0), chest: sock(body, 0, 0.56, 0), back: sock(body, 0, 0.58, 0), handR: sock(arms[0], 0, -0.3, 0), handL: sock(arms[1], 0, -0.3, 0) };
-  return { root, body, legs, arms, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
+  return { root, body, legs, arms, grip, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
 }
 /* toy 14: pieces that snap onto sockets, by name (an item's `fit` in the logic script names them). Each builder gets
    `cracked` (worn out armor looks pale with a crack). A piece with no builder shows as a small crate, like items. */
@@ -3813,6 +3813,10 @@ function poseDoll(dt) {
   }
   if (doll.throwT > 0) { doll.throwT = Math.max(0, doll.throwT - dt); ra = -2.6 * Math.sin(doll.throwT / 0.3 * Math.PI); }
   doll.arms[0].rotation.x = ra;
+  // the tool in your hand: carried tilted up and forward, so its head stays off the ground (Brandon, Dec 21: the
+  // axe head dragged in the sand), and tipped down to its swinging angle while you swing or throw
+  const gripTo = swing.on || doll.throwT > 0 ? C.TOOL_SWING_TILT : -C.TOOL_CARRY_TILT;
+  doll.grip.rotation.x += (gripTo - doll.grip.rotation.x) * (1 - Math.exp(-dt * C.TOOL_TILT_EASE));
   doll.body.rotation.x = lean;
   doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
   doll.head.rotation.y = wl ? wl.turn : 0;
@@ -5061,7 +5065,7 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   set crabPause(v) { crabPause = v; }, set crabRand(f) { mobRand.crab = f; }, newDay, layoutPebble,
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
-  mobs, bonkMob, mobOff, holdTool, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
+  mobs, bonkMob, mobOff, holdTool, poseDoll, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
   openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
 

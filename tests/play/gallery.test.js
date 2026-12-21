@@ -1,6 +1,7 @@
 // The item art pass (Dec 21): tool heads share one outline between their icon and the tool in your hand, every
 // item has its own picture, and the gallery (?gallery) shows them all, big, in solid black and small.
 import assert from 'node:assert';
+import * as THREE from 'three';
 import { test } from 'vitest';
 import { boot, data, INTRO_DONE } from './boot.js';
 
@@ -15,6 +16,19 @@ test('Item art: shared tool outlines, a picture for every item, and the gallery'
   assert.strictEqual(ui.toolHead('axe').userData.paint.material.color.getHex(), data.look.palette.fireAxe, 'the fire axe head is fire-axe red');
   assert.strictEqual(ui.doll.axeHead.userData.id, 'axe', 'the axe in your hand is that same head');
   assert(ui.ICONS.axe === ui.itemSvg('axe').replace(/^<svg[^>]*>|<\/svg>$/g, ''), 'the Chop button shows the item icon');
+  // the tool you carry stays off the ground, idle and walking (Brandon, Dec 21: the axe head dragged in the sand)
+  { const d = ui.doll;
+    const lowest = () => { d.root.updateMatrixWorld(true); let m = Infinity;
+      [d.handle, d.axeHead, d.axe2, d.pickHead].forEach(p => { if (!p.visible) return; p.traverse(o => { if (o.isMesh) m = Math.min(m, new THREE.Box3().setFromObject(o).min.y); }); });
+      return m - d.root.position.y; };
+    for (const [slot, id, tool] of [[0, 'axe', 'axe'], [0, 'axe2', 'axe'], [1, 'pick', 'pick']]) {
+      ui.kit.gear[slot] = { id, n: 1 }; d.tool = 'none'; ui.holdTool(tool); frame(30);
+      assert(lowest() > 0.15, id + ' carried clear of the ground (' + lowest().toFixed(2) + ')');
+      for (let k = 0; k < 12; k++) { d.walk = 1; d.stride = k / 12 * Math.PI * 2; frame(1); d.walk = 1; d.stride = k / 12 * Math.PI * 2; ui.poseDoll(0);
+        assert(lowest() > 0.15, id + ' clear of the ground mid-stride (' + lowest().toFixed(2) + ')'); }
+      d.walk = 0; frame(3);
+    }
+    ui.kit.gear[0] = { id: 'axe', n: 1 }; d.tool = 'none'; ui.holdTool('axe'); frame(30); }
   // every item has a picture of its own (no crate stand-ins)
   const crate = ui.itemSvg('nothing-at-all');
   const bare = Object.keys(L.ITEMS).filter(id => ui.itemSvg(id) === crate);

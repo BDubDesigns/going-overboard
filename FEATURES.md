@@ -49,7 +49,7 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 - Each tool you hold is the same shape as its icon: the fire axe has a red head, a steel edge and a pick spike;
   the sturdy axe a stone head with a crystal stud; the ice pick a curved steel head; claw gloves are crab
-  pincers.
+  pincers. You carry a tool tipped up in front of you, clear of the ground, and it tips down to swing.
 
 - Four gear slots: Axe, Pickaxe, Weapon, Armor. Walk up to something and the right tool comes out by itself.
 - Open Gear (top right) to put tools on or take them off: tap or double-tap a tool in your bar, hold and drag
