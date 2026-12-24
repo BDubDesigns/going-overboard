@@ -400,7 +400,7 @@ const fall={x:A.pos.x,z:A.pos.z,isl:A.isl};const kp=A.pos.clone();key('d',true);
 for(let i=0;i<250&&ui.ko;i++)frame();assert(!ui.ko,'you wake up');
 assert.strictEqual(ui.health.hp,C.HEARTS,'with all your hearts');
 assert(Math.hypot(A.pos.x-bed.obj.position.x,A.pos.z-bed.obj.position.z)<C.TILE*1.2,'beside your bed');
-assert(has('wood')===30&&has('stone')===6&&has('shellIntact')===1,'a quarter of each bigger stack stayed behind ('+JSON.stringify(ui.bar)+')');
+assert(has('wood')===30&&has('stone')===6&&has('shellIntact')>=1,'a quarter of each bigger stack stayed behind (a shell lying about may have joined it) ('+JSON.stringify(ui.bar)+')');
 const lostD=ui.drops.filter(d=>d.alive&&d.lost);assert.strictEqual(lostD.length,12,'12 things lie where you fell');
 assert(lostD.every(d=>Math.hypot(d.x-fall.x,d.z-fall.z)<3.5),'all near the spot');
 assert(/fainted/.test(doc.getElementById('hint').textContent),'says what happened ('+doc.getElementById('hint').textContent+')');
