@@ -11,8 +11,9 @@ import { openMenu } from './gesture';
  */
 
 // These play for a while in game time, which runs slow when software 3D drops frames (CI): the
-// wake-and-chop test takes about 30 s there.
-test.describe.configure({ timeout: 120_000 });
+// wake-and-chop test takes 1.5 to 2 minutes there since the island grew (Dec 21), more on an island
+// whose random layout puts more trees in view, so it gets three.
+test.describe.configure({ timeout: 180_000 });
 
 /** Runs `body` in the page with `u` = window.__ui, and returns its result. */
 async function ui<T>(page: Page, body: string): Promise<T> {
@@ -156,8 +157,10 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
   });
   expect(clear).toBe(true);
   // double-tap the axe in your bar (holding and dragging works too): it goes on
+  // (the first tap already puts it on, and the page closes a moment later: tap again only if it's still open)
   await page.locator('#gbar .slot').first().tap();
-  await page.locator('#gbar .slot').first().tap();
+  if (!(await ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)))
+    await page.locator('#gbar .slot').first().tap({ timeout: 5000 });
   await expect.poll(() => ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
   await expect(page.locator('.coach')).toBeHidden();
   // he explains tool buttons, then the job starts
