@@ -155,20 +155,39 @@ bb.dispatchEvent(new w.Event('pointerdown',{bubbles:true,cancelable:true}));fram
 assert(ui.build.on&&bb.classList.contains('on'),'build mode on');assert(!doc.getElementById('tray'),'the old tray is gone');
 assert.strictEqual(doc.querySelectorAll('#bar .slot.sel').length,1,'one slot picked');frame(2);assert.strictEqual(ui.build.sel,'lamp','the last thing you made is picked');
 {const fi=ui.bar.findIndex(q=>q&&q.id==='fence');doc.querySelectorAll('#bar .slot')[fi].click();frame(2);}assert.strictEqual(ui.build.sel,'fence','tap a slot to pick it');
-goTo(row.c,row.r);A.yaw=Math.PI;const nz=A.pos.clone();
-{const e=(type,x,y)=>{const ev=new w.Event(type,{bubbles:true});Object.assign(ev,{clientX:x,clientY:y,pointerId:7,pointerType:'touch'});doc.getElementById('c').dispatchEvent(ev);};
- e('pointerdown',100,500);e('pointermove',100,500+C.JOY_R*0.22);frame(20);e('pointerup',100,512);}
-assert(Math.abs(Math.cos(A.yaw)-1)<0.05,'a light push turns you to face south');assert(A.pos.distanceTo(nz)<0.01,'...without stepping');
-for(let i=0;i<3;i++){goTo(row.c+i,row.r);faceSouth();assert.strictEqual(ui.build.why,'ok','fence spot '+i+' ok');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Place');tap();frame(30);}
+// tap to place (Dec 24): you stand still; a marker shows where it goes. Tap a tile to move it, drag the ghost
+// along, drag elsewhere to look round, pinch to zoom; the button places on the marker's tile
+const cv=doc.getElementById('c'),pe=(type,x,y,id=7)=>{const ev=new w.Event(type,{bubbles:true});Object.assign(ev,{clientX:x,clientY:y,pointerId:id,pointerType:'touch'});cv.dispatchEvent(ev);};
+const scr=(c,r)=>{const q=L.center(H,c,r);return ui.screenOf(new THREE.Vector3(q.x,0.6,q.z));};
+{ const nz=A.pos.clone();key('s',true);frame(20);key('s',false);frame(2);assert(A.pos.distanceTo(nz)<0.01,'no walking while you build');
+  frame(60);assert(ui.buildK>0.9,'the camera has pulled back');
+  // a tap on a tile puts the marker there
+  const [tx,ty]=scr(row.c,row.r+1);pe('pointerdown',tx,ty);pe('pointerup',tx,ty);frame(2);
+  assert(ui.build.cur.c===row.c&&ui.build.cur.r===row.r+1,'a tap moves the marker ('+JSON.stringify(ui.build.cur)+')');
+  // drag the ghost one tile east
+  const [gx,gy]=scr(row.c+1,row.r+1);pe('pointerdown',tx,ty);pe('pointermove',(tx+gx)/2,(ty+gy)/2);pe('pointermove',gx,gy);pe('pointerup',gx,gy);frame(2);
+  assert(ui.build.cur.c===row.c+1&&ui.build.cur.r===row.r+1,'dragging the ghost slides it along');
+  // drag elsewhere: the view moves, the marker stays
+  const f0=ui.build.focus.clone(),[ox,oy]=scr(row.c+4,row.r-2);pe('pointerdown',ox,oy);pe('pointermove',ox+60,oy);pe('pointermove',ox+120,oy);pe('pointerup',ox+120,oy);frame(2);
+  assert(ui.build.focus.x<f0.x-1&&ui.build.cur.c===row.c+1,'dragging elsewhere looks round');
+  // pinch: two fingers apart zooms in
+  const z0=ui.build.zoom;pe('pointerdown',300,300,1);pe('pointerdown',340,300,2);pe('pointermove',200,300,1);pe('pointermove',440,300,2);pe('pointerup',200,300,1);pe('pointerup',440,300,2);frame(2);
+  assert(ui.build.zoom<z0*0.6&&ui.build.cur.c===row.c+1,'pinch zooms in ('+ui.build.zoom.toFixed(2)+')');
+  ui.buildZoom(1);
+  // keys step it
+  key('arrowleft',true);key('arrowleft',false);frame(2);assert(ui.build.cur.c===row.c,'arrow keys step the marker'); }
+for(let i=0;i<3;i++){ui.aimAt({c:row.c+i,r:row.r+1});frame(2);assert.strictEqual(ui.build.why,'ok','fence spot '+i+' ok');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Place');tap();frame(30);}
 const fences=ui.placed.filter(q=>q.id==='fence');assert.strictEqual(fences.length,3,'three fences placed');assert(!has('fence'),'no fences left');assert.strictEqual(ui.build.sel,'lamp','moves on to the lamp');
 fences.forEach(q=>assert.strictEqual(L.groundOf(H,q.c,q.r),'grass')&&0);
 assert(fences.every(q=>q.r===row.r+1&&L.isSolid(H,q.c,q.r)),'fences on the row below, tiles blocked');
 const mid=fences.find(q=>q.c===row.c+1).obj.userData.rails;assert(mid.e.visible&&mid.w.visible&&!mid.n.visible,'middle fence links both ways');
 // the fence row really blocks walking south
+key('b',true);key('b',false);frame(2);assert(!ui.build.on,'B: done building');
 goTo(row.c+1,row.r);for(let i=0;i<40;i++){key('s',true);frame();}key('s',false);frame();
 assert(L.cellAt(H,A.pos.x,A.pos.z).r===row.r,'fence stops you');
-// facing a fence: button is pick up; picking it up returns it to the bag
-assert.strictEqual(ui.build.why,'pick');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Pick up');
+bb.dispatchEvent(new w.Event('pointerdown',{bubbles:true,cancelable:true}));frame(2);assert(ui.build.on,'building again');
+// the marker on a fence: button is pick up; picking it up returns it to the bag
+ui.aimAt({c:row.c+1,r:row.r+1});frame(2);assert.strictEqual(ui.build.why,'pick');assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Pick up');
 tap();frame(5);assert.strictEqual(has('fence'),1,'fence back in the bar');assert.strictEqual(ui.placed.filter(q=>q.id==='fence').length,2);
 assert(!L.isSolid(H,row.c+1,row.r+1),'tile free again');
 const left=ui.placed.find(q=>q.c===row.c).obj.userData.rails;assert(left.e.visible&&left.w.visible&&!left.n.visible&&!left.s.visible,'lone fence shows as a short segment');
@@ -177,7 +196,7 @@ const left=ui.placed.find(q=>q.c===row.c).obj.userData.rails;assert(left.e.visib
 {const li=ui.bar.findIndex(q=>q&&q.id==='lamp');key(String(li+1),true);key(String(li+1),false);frame(2);}assert.strictEqual(ui.build.sel,'lamp');tap();frame(30);
 assert(ui.placed.some(q=>q.id==='lamp'&&q.c===row.c+1&&q.r===row.r+1),'lamp placed in the gap');
 // refusals: on water, and next to the dock
-const DE=ui.islands[0].dockCell;goTo(DE.c,DE.r+2);key('w',true);frame(3);key('w',false);frame(2);
+const DE=ui.islands[0].dockCell;ui.aimAt({c:DE.c,r:DE.r+1});frame(2);
 assert(['dock','pick','empty','none'].includes(ui.build.why),'dock area refused ('+ui.build.why+')');
 // done: B leaves build mode; the action button chops again
 key('b',true);key('b',false);frame(2);assert(!ui.build.on,'B ends build mode');
@@ -241,7 +260,7 @@ let cs=null;for(let r=2;r<H.h-3&&!cs;r++)for(let c=2;c<H.w-2&&!cs;c++){if([0,1].
 assert(cs,'room for a chest');goTo(cs.c,cs.r);
 const ci=ui.bar.findIndex(q=>q&&q.id==='chest');doc.querySelectorAll('#bar .slot')[ci].click();frame(2);
 assert(ui.build.on&&ui.build.sel==='chest','tapping the chest in the bar starts building with it');
-faceSouth();assert.strictEqual(ui.build.why,'ok','chest spot ok');tap();frame(30);
+ui.aimAt({c:cs.c,r:cs.r+1});frame(2);assert.strictEqual(ui.build.why,'ok','chest spot ok');tap();frame(30);
 const chest=ui.placed.find(q=>q.id==='chest');assert(chest&&chest.c===cs.c&&chest.r===cs.r+1,'chest placed');assert(!has('chest'),'chest left the bar');
 assert(chest.store.length===10&&L.isSolid(H,chest.c,chest.r),'10 empty slots, tile blocked');
 key('b',true);key('b',false);frame(2);
@@ -263,7 +282,7 @@ doc.querySelectorAll('#bslots .slot')[ui.bar.findIndex(q=>q&&q.id==='stone')].cl
 key('Escape',true);key('Escape',false);frame(30);assert(!ui.chestOpen&&chEl.classList.contains('hide'),'Esc closes');assert(chest.obj.userData.open<0.1,'lid shuts');
 // a chest with things in it stays put
 bb.dispatchEvent(new w.Event('pointerdown',{bubbles:true,cancelable:true}));frame(2);
-goTo(cs.c,cs.r);faceSouth();assert.strictEqual(ui.build.why,'pick');tap();frame(5);
+ui.aimAt({c:cs.c,r:cs.r+1});frame(2);assert.strictEqual(ui.build.why,'pick');tap();frame(5);
 assert(ui.placed.includes(chest),'not picked up while it holds things');assert(/Empty the chest/.test(doc.getElementById('hint').textContent));
 key('b',true);key('b',false);frame(2);steer(chest.obj.position.x,chest.obj.position.z,1.3,60);frame(2);tap();frame(2);
 doc.querySelectorAll('#cslots .slot')[0].click();frame(2);assert(L.slotsEmpty(chest.store),'emptied');ui.closeSheet();frame(2);
@@ -302,7 +321,7 @@ assert.strictEqual(ui.craftTab,'home','the workbench opens on the tab where you 
 assert(!btn('bed').disabled,'bed craftable');btn('bed').click();frame(2);
 assert(has('bed')===1&&!has('wood')&&!has('shellCracked'),'bed made: 8 wood, 2 cracked shells');ui.closeSheet();frame(2);
 goTo(cs.c,cs.r);doc.querySelectorAll('#bar .slot')[ui.bar.findIndex(q=>q&&q.id==='bed')].click();frame(2);
-assert(ui.build.on&&ui.build.sel==='bed','building with the bed');faceSouth();assert.strictEqual(ui.build.why,'ok','bed spot ok');tap();frame(30);
+assert(ui.build.on&&ui.build.sel==='bed','building with the bed');ui.aimAt({c:cs.c,r:cs.r+1});frame(2);assert.strictEqual(ui.build.why,'ok','bed spot ok');tap();frame(30);
 const bed=ui.placed.find(q=>q.id==='bed');assert(bed&&bed.c===cs.c&&bed.r===cs.r+1&&L.isSolid(H,bed.c,bed.r),'bed placed on its tile');
 key('b',true);key('b',false);frame(2);
 steer(bed.obj.position.x,bed.obj.position.z,1.3,60);frame(2);
