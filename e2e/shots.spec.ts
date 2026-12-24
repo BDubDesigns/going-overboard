@@ -1,0 +1,83 @@
+import { expect, test, type Page } from '@playwright/test';
+import { saves } from '../src/data/saves';
+
+/**
+ * Pictures of the moments worth looking at on a phone, saved to e2e-shots/ (CI keeps them for a few days as
+ * the `e2e-shots` artifact): the opening as a film, picking your look, the controls back, a castaway's line and
+ * the New item card, build mode pulled back, and the item gallery. They check little beyond "it got there"; they
+ * are for looking at a change without a phone to hand.
+ */
+test.describe.configure({ timeout: 180_000 });
+
+async function ui<T>(page: Page, body: string): Promise<T> {
+  const value: unknown = await page.evaluate(
+    `(() => { const u = window.__ui, L = u.L; ${body} })()`,
+  );
+  return value as T;
+}
+const shot = (page: Page, name: string) => page.screenshot({ path: `e2e-shots/${name}.png` });
+
+test('pictures: the opening, your look, a line, the item card', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await expect(page.locator('#hint')).toContainText('Tap to wake up', { timeout: 30_000 });
+  await expect(page.locator('body')).toHaveClass(/cine/);
+  await shot(page, '01-opening');
+  await page.touchscreen.tap(200, 450);
+  await page.waitForTimeout(250);
+  await shot(page, '02-blink');
+  await expect(page.locator('#looked')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await shot(page, '03-your-look');
+  await page.locator('#lookok').tap();
+  await expect(page.locator('body')).not.toHaveClass(/(^| )cine( |$)/, { timeout: 60_000 });
+  await page.waitForTimeout(2000);
+  await shot(page, '04-up-controls-back');
+  await expect(page.locator('#talk')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(2500);
+  await shot(page, '05-owliver-talks');
+  for (let i = 0; i < 30 && !(await page.locator('.icard-ok').isVisible()); i++) {
+    if (await page.locator('#talk').isVisible())
+      await page
+        .locator('#talk')
+        .tap({ timeout: 3000 })
+        .catch(() => undefined);
+    await page.waitForTimeout(400);
+  }
+  await expect(page.locator('.icard-ok')).toBeVisible();
+  await shot(page, '06-item-card');
+});
+
+test('pictures: build mode, pulled back over the marker', async ({ page }) => {
+  const save = {
+    intro: { step: 'done', guide: 'owliver', done: true },
+    day: 2,
+    t: 120,
+    bar: [{ id: 'fence', n: 5 }, { id: 'lamp', n: 1 }, null, null, null],
+  };
+  await page.addInitScript(
+    ([key, s]) => {
+      localStorage.setItem(key, s);
+    },
+    [saves.key, JSON.stringify(save)] as const,
+  );
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await ui(page, `u.crabPause = true; u.newsOff = true; u.castOff = true; return true;`);
+  await page.locator('#buildb').tap();
+  await expect.poll(() => ui<number>(page, `return u.buildK;`)).toBeGreaterThan(0.95);
+  await shot(page, '07-build-mode');
+  await ui(page, `u.buildZoom(0.6); return true;`);
+  await page.waitForTimeout(1500);
+  await shot(page, '08-build-zoomed-in');
+});
+
+test('pictures: the item gallery', async ({ page }) => {
+  await page.goto('/?gallery');
+  await expect(page.locator('#gallery')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await shot(page, '09-gallery');
+  await page.locator('#galtools').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  await shot(page, '10-gallery-tools');
+});

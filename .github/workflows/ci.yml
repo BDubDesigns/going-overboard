@@ -91,6 +91,14 @@ jobs:
           path: e2e-times
           if-no-files-found: ignore
           retention-days: 1
+      # pictures of the moments worth looking at (e2e/shots.spec.ts), for checking a change without a phone
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: e2e-shots-${{ matrix.shard }}
+          path: e2e-shots
+          if-no-files-found: ignore
+          retention-days: 5
       - uses: actions/upload-artifact@v7
         if: failure() || cancelled()
         with:

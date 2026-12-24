@@ -3752,7 +3752,7 @@ function stepSay(dt) {
 }
 
 /* ---------------- building: place what you made on the tile grid, pick it back up ----------------
-   Build mode aims at the tile in front of you. Walk to aim; the action button places there, or picks up
+   Build mode aims at a marker on the grid (tap to place, below); the action button places there, or picks up
    what is already there. Only on your home island for now (visitors' rules come with friends' islands). */
 const placed = []; // { id, isl, c, r, obj, pop }
 const build = { on: false, sel: null, cell: null, why: '', here: null, cur: null, zoom: 1, focus: new THREE.Vector3() };
@@ -3940,7 +3940,7 @@ function pickUp(q) {
 /* ---------------- the plaza (Brandon, Dec 19-20; built Dec 21) ----------------
    A clear square (data.plaza.size) where castaways will gather: nobody builds on it and nothing grows on it.
    After the opening, Owliver comes to you with the plaza sign. In build mode the sign shows the plaza's whole
-   square on the grid in front of you, each tile green when it's clear and red when something's in the way
+   square on the grid round the marker, each tile green when it's clear and red when something's in the way
    (a tree, a stump, a rock, something you built, the workbench, water or the dock). Chop the trees, dig the
    stumps up with the Shovelboard he hands you with the sign, mine the rocks out (a mined-out rock counts as
    clear; the paving covers it for good), put the sign up, and the square turns to paving round it. Pick the
