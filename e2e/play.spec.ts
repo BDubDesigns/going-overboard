@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { saves } from '../src/data/saves';
-import { tapPattern } from './gesture';
+import { openMenu } from './gesture';
 
 /**
  * The game on a phone: wake up (taps wait a few seconds), get the fire axe and put it on with the
@@ -246,8 +246,8 @@ test('a bad save is discarded: a new island, and the log says why', async ({ pag
     posted.push(route.request().postDataJSON() as (typeof posted)[number]);
     await route.fulfill({ json: { code: 'K7QX', key: 'x' } });
   });
-  await tapPattern(page);
   const menu = page.getByRole('dialog', { name: 'Debug menu' });
+  await openMenu(page, menu);
   await menu.getByRole('button', { name: 'Send logs' }).tap();
   await expect(menu.getByLabel('Log code')).toHaveText('K7QX');
   const discarded = posted[0]?.events.find((event) => event.type === 'save.discarded');

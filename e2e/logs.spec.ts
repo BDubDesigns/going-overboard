@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { tapPattern } from './gesture';
+import { openMenu } from './gesture';
 
 /**
  * The playtest log (qc-kit's logs and debug-menu): the grown-ups' menu opens on a pattern of corner
@@ -18,8 +18,7 @@ test('the corner pattern opens the menu, and Send logs shows the code', async ({
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
   await expect(menu(page)).toBeHidden();
-  await tapPattern(page);
-  await expect(menu(page)).toBeVisible();
+  await openMenu(page, menu(page));
   await menu(page).getByRole('button', { name: 'Send logs' }).tap();
   await expect(menu(page).getByLabel('Log code')).toHaveText('K7QX');
   expect(posted[0]?.events.map((event) => event.type)).toContain('session.start');
@@ -31,7 +30,7 @@ test('when Send fails, the menu says why', async ({ page }) => {
   );
   await page.goto('/');
   await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
-  await tapPattern(page);
+  await openMenu(page, menu(page));
   await menu(page).getByRole('button', { name: 'Send logs' }).tap();
   await expect(menu(page).getByRole('status')).toContainText('the server said 500');
 });

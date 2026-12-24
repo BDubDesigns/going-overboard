@@ -439,9 +439,9 @@ body.cine-out #bar{animation-delay:.15s}body.cine-out #act,body.cine-out #hearts
 body.cine .lbox{transform:none}
 body.cine.picking .lbox.top{transform:translateY(-101%)}body.cine.picking .lbox.bot{transform:translateY(101%)}
 body.cine #hint{z-index:3}
-#flare{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.4s;mix-blend-mode:screen}
+#flare{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.4s;overflow:hidden}
 body.cine #flare{opacity:1}body.cine.picking #flare{opacity:0}
-#flare i{position:absolute;left:0;top:0;border-radius:50%;transform:translate(-50%,-50%)}
+#flare i{position:absolute;left:0;top:0;border-radius:50%;will-change:transform}
 #lids{position:fixed;inset:0;pointer-events:none;z-index:2}
 #lids i{position:absolute;left:0;right:0;height:51%;background:#1e1430;transform:scaleY(0)}
 #lids i:first-child{top:0;transform-origin:top}#lids i:last-child{bottom:0;transform-origin:bottom}

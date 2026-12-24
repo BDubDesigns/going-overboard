@@ -4786,6 +4786,7 @@ function wakeUp() {
 const flareEl = $('flare'), FLARE = [[0, 260, 'rgba(255,236,190,.55)'], [0.32, 70, 'rgba(255,190,220,.28)'], [0.55, 34, 'rgba(190,230,255,.35)'], [1.05, 110, 'rgba(255,214,170,.16)'], [1.45, 52, 'rgba(210,190,255,.24)']];
 [...flareEl.children].forEach((el, i) => { const [, d, c] = FLARE[i]; el.style.width = el.style.height = d + 'px'; el.style.background = 'radial-gradient(circle, ' + c + ' 0%, transparent 70%)'; });
 let cineOn = false, cineOutT = 0, glintT = 0;
+const flareAt = { x: -1, y: -1 };
 const sunAt = new THREE.Vector3();
 function stepCinema(dt) {
   const on = intro.step === 'wake';
@@ -4798,7 +4799,11 @@ function stepCinema(dt) {
   const W2 = innerWidth, H2 = innerHeight;
   const sx = Math.max(W2 * 0.6, Math.min(W2 * 0.96, (sunAt.x + 1) / 2 * W2)), sy = Math.max(H2 * 0.07, Math.min(H2 * 0.3, (1 - sunAt.y) / 2 * H2));
   const cx = W2 / 2, cy = H2 * 0.55;
-  [...flareEl.children].forEach((el, i) => { const k = FLARE[i][0]; el.style.left = (sx + (cx - sx) * k).toFixed(1) + 'px'; el.style.top = (sy + (cy - sy) * k).toFixed(1) + 'px'; });
+  // moved with transforms only (no layout, no blending), and only when the sun has moved a pixel: cheap on a phone
+  if (Math.abs(sx - flareAt.x) > 0.5 || Math.abs(sy - flareAt.y) > 0.5) {
+    flareAt.x = sx; flareAt.y = sy;
+    [...flareEl.children].forEach((el, i) => { const [k, d] = FLARE[i]; el.style.transform = 'translate3d(' + (sx + (cx - sx) * k - d / 2).toFixed(1) + 'px,' + (sy + (cy - sy) * k - d / 2).toFixed(1) + 'px,0)'; });
+  }
   // glints of sun on the water in front of you
   if (actor.isl === 0 && (glintT -= dt) <= 0) {
     glintT = 0.12 + Math.random() * 0.2;

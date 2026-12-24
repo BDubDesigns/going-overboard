@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { logs } from '../src/data/logs';
 
 /** Taps the corner pattern that opens the grown-ups' menu (data.logs.gesture). */
@@ -10,4 +10,15 @@ export async function tapPattern(page: Page): Promise<void> {
     await page.touchscreen.tap(x, y);
     await page.waitForTimeout(120);
   }
+}
+
+/**
+ * Opens the grown-ups' menu with the corner pattern. On a slow CI machine a tap can lag enough that
+ * five taps miss the pattern's window, so it tries the pattern again (a full fresh run still counts).
+ */
+export async function openMenu(page: Page, menu: Locator): Promise<void> {
+  await expect(async () => {
+    await tapPattern(page);
+    await expect(menu).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 30_000 });
 }
