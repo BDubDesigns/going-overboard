@@ -10,3 +10,4 @@ e2e-times
 # (which reads this file) skip them, or they'd check every file twice and run out of memory.
 .claude/worktrees/
 *.tmp.mjs
+e2e-shots/

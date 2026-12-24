@@ -71,6 +71,12 @@ export const worldSchema = z.object({
     apart: positive,
     clear: z.number().int().min(0),
     wake: z.object({ side: count, behind: count, toCamera: count }),
+    front: z.object({
+      rows: count,
+      fill: fromTo,
+      stump: z.number().min(0).max(1),
+      sapling: z.number().min(0).max(1),
+    }),
     nearStart: fromTo,
   }),
 });

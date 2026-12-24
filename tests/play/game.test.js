@@ -34,7 +34,7 @@ function goTo(c,r,stop=0.3){
 }
 const approach=h=>{goTo(h.cell.c,h.cell.r);steer(h.x,h.z,1.2,60);};
 const dist=h=>Math.hypot(h.x-A.pos.x,h.z-A.pos.z);
-function nearestOf(list){return list.filter(h=>h.isl===A.isl&&(h.kind==='tree'?h.s.state==='up':h.cell&&h.s.left>0)).sort((a,b)=>dist(a)-dist(b))[0];}
+function nearestOf(list){return list.filter(h=>h.isl===A.isl&&(h.kind==='tree'?h.s.state==='up'&&!h.young:h.cell&&h.s.left>0)).sort((a,b)=>dist(a)-dist(b))[0];}
 // hold the rhythm: tap once per swing, counting the hits it takes
 function swingAt(h,done){
   let impacts=0,was=false;tap();
@@ -470,12 +470,13 @@ let z0=A.pos.z;key('w',true);frame(60);key('w',false);const rode=Math.abs(A.pos.
  let leapt=false;for(let i=0;i<200&&!(leapt&&!U.leap);i++){key('s',true);frame();if(U.leap)leapt=true;}key('s',false);frame(30);
  assert(leapt,'riding straight at the river leaps it');assert(!onFoot()&&L.canStand(H,A.pos.x,A.pos.z,C.UNI_R),'over the river, in Starflower Meadow');
  assert(/Starflower Meadow/.test(doc.getElementById('hint').textContent),'meadow hint');
- // pick 3 starflowers from the saddle
+ // pick 3 starflowers from the saddle (with room for them: shells you picked up on the way go back to the sand)
+ui.bar.forEach((q,i)=>{if(q&&/^shell/.test(q.id))ui.bar[i]=null;});ui.renderBar();
  for(let n=0;n<3;n++){const b=ui.blooms.filter(b=>!b.picked).sort((a,b2)=>Math.hypot(a.x-A.pos.x,a.z-A.pos.z)-Math.hypot(b2.x-A.pos.x,b2.z-A.pos.z))[0];
    const k=L.cellAt(H,b.x,b.z);goTo(k.c,k.r,0.5);steer(b.x+0.9,b.z,0.4,80);frame(30);
    assert.strictEqual(doc.getElementById('act').getAttribute('aria-label'),'Pick','the button picks a starflower');tap();frame(80);assert(b.picked,'picked');}
  for(let n=0;n<10;n++){const d=ui.drops.find(d=>d.alive&&d.item==='starflower');if(!d)break;steer(d.x,d.z,0.3,200);frame(40);}
- assert.strictEqual(has('starflower'),3,'3 starflowers in your bar');
+ assert.strictEqual(has('starflower'),3,'3 starflowers in your bar '+JSON.stringify(ui.bar)+' drops '+JSON.stringify(ui.drops.filter(d=>d.alive&&d.item==='starflower').map(d=>[+d.x.toFixed(1),+d.z.toFixed(1)]))+' at '+A.pos.x.toFixed(1)+','+A.pos.z.toFixed(1));
  // tap the rainbow to leap back
  const push0=C.PUSH;C.PUSH=99; // walk up to the edge without the ride-at-it leap going off first
 goTo(11,19);steer(L.center(H,11,19).x,L.center(H,11,19).z-0.7,0.25,80);for(let i=0;i<10;i++){key('w',true);frame();}key('w',false);frame(2);C.PUSH=push0;

@@ -27,12 +27,18 @@ describe('the home island lays out from its seed (Dec 21)', () => {
           const ch = row.charAt(c);
           if (ch !== tpl[r]?.[c]) {
             expect(tpl[r]?.[c]).toBe('g');
-            expect('TPRf').toContain(ch);
+            expect('TPRfSy').toContain(ch);
             expect(r).toBeLessThan(17);
           }
         }
       });
-      const blockers = [...marks('T'), ...marks('P'), ...marks('R')].filter((k) => k.r < 17);
+      const blockers = [
+        ...marks('T'),
+        ...marks('P'),
+        ...marks('R'),
+        ...marks('S'),
+        ...marks('y'),
+      ].filter((k) => k.r < 17);
       const start = marks('@')[0] as Cell;
       const bench = marks('W')[0] as Cell;
       const near = blockers.filter(
@@ -48,11 +54,25 @@ describe('the home island lays out from its seed (Dec 21)', () => {
       const wake = L.wakeSpot(g, (c, r) => !!foot0[`${String(c)},${String(r)}`]);
       expect(wake).not.toBeNull();
       expect(blockers.filter((k) => L.inWakeZone(wake, k))).toEqual([]);
+      // just past it toward the camera: only low things, stumps, saplings and rocks (Brandon, Dec 24), enough
+      // that it doesn't read as a free plaza spot
+      const w = wake as Cell;
+      const inFront = (k: Cell): boolean =>
+        Math.abs(k.c - w.c) <= W.wake.side &&
+        k.r - w.r > W.wake.toCamera &&
+        k.r - w.r <= W.wake.toCamera + W.front.rows;
+      const front = blockers.filter(inFront);
+      expect(front.length).toBeGreaterThanOrEqual(W.front.fill[0]);
+      expect(front.every((k) => 'SyR'.includes(rows[k.r]?.[k.c] ?? ''))).toBe(true);
+      expect([...marks('S'), ...marks('y')].every(inFront)).toBe(true);
       for (const k of blockers) {
         expect(cheb(k, start)).toBeGreaterThan(W.clear);
         expect(cheb(k, bench)).toBeGreaterThan(W.clear);
         expect(marks('r').every((m) => cheb(k, m) > 2)).toBe(true); // the river bank stays open
-        expect(blockers.filter((o) => o !== k && cheb(o, k) <= 1)).toEqual([]); // never touching
+        // never touching (the low things in front may touch each other)
+        expect(
+          blockers.filter((o) => o !== k && cheb(o, k) <= 1 && !(inFront(o) && inFront(k))),
+        ).toEqual([]);
       }
       // every tile you could walk to before is still reachable, and so is the dock
       for (const k of [...blockers, bench]) L.setSolid(g, k.c, k.r, true);
