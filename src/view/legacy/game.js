@@ -88,13 +88,19 @@ const TOOL_HEADS = {
   // the sturdy axe: a bigger stone head with a crystal stud
   axe2: { paint: 'rock', head: 'M22 5.5 H31 L42 1.5 C51 8 52.5 22 45 29.5 L31 20.5 H22 Z',
     edge: 'M43.2 3.6 C49.6 10 50.4 21.4 45.2 27.6 L42.4 25.8 C46.6 20.6 46 12 40.8 6.4 Z', stud: [40, 12.5] },
-  // the ice pick: a curved steel head, pointed both ends
-  pick: { paint: 'axe', head: 'M4 21 C9 11 17 7.5 23 7.5 H31 C37 7.5 45 11 50 21 C43 16.5 37 15 31 15.5 H23 C17 15 11 16.5 4 21 Z' },
+  // the ice pick off the ship's bar (Brandon, Dec 24: laughably small, and it has to look like an ice pick): no
+  // head across the handle, just a steel collar and one long thin spike straight out of a stubby wooden grip
+  pick: { paint: 'axe', spike: { from: 34, to: 50, w: 11 },
+    head: 'M23 34 H31 V30 H29.5 L28.3 8.5 L27 3 L25.7 8.5 L24.5 30 H23 Z' },
 };
 // a crab's pincer (the claw drop, and the claw gloves' mitt): two prongs with a gap between them
 const CLAW_PATH = 'M12 45 C7 35 10 24 19 19 C22 12 29 6 41 4 C39 11 34 16 28.5 21 C34 17.5 41 16.5 48 18.5 C45 27 37 32 30.5 33 C30 40 24 46.5 17 48 C14.5 48.4 13 47 12 45 Z';
 function toolIcon(id, tf = 'translate(2.5 4) scale(.91) rotate(40 27 29)') {
-  const h = TOOL_HEADS[id], ink = hex(P.ink);
+  const h = TOOL_HEADS[id], ink = hex(P.ink), sp = h.spike;
+  if (sp) return `<g transform="${tf}"><path d="M27 ${sp.to - sp.w / 2 + 2} L27 ${sp.from + sp.w / 2 - 2}" stroke="${ink}" stroke-width="${sp.w + 3}" stroke-linecap="round"/>` +
+    `<path d="M27 ${sp.to - sp.w / 2 + 2} L27 ${sp.from + sp.w / 2 - 2}" stroke="${hex(P.trunk)}" stroke-width="${sp.w - 1}" stroke-linecap="round"/>` +
+    `<path d="M24.5 ${sp.to - 7} H29.5" stroke="${ink}" stroke-width="1.6" opacity=".35"/><path d="M24 ${sp.to - 12} H30" stroke="${ink}" stroke-width="1.6" opacity=".35"/>` +
+    `<path d="${h.head}" fill="${hex(P[h.paint])}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/></g>`;
   return `<g transform="${tf}"><path d="M27 50 L27 9" stroke="${ink}" stroke-width="8" stroke-linecap="round"/><path d="M27 50 L27 9" stroke="${hex(P.trunk)}" stroke-width="4" stroke-linecap="round"/>` +
     `<path d="${h.head}" fill="${hex(P[h.paint])}" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/>` +
     (h.edge ? `<path d="${h.edge}" fill="#eef0f6"/>` : '') + '<rect x="23.5" y="8.5" width="7" height="9" rx="1.5" fill="' + ink + '" opacity=".25"/>' +
@@ -114,6 +120,15 @@ function pathShape(d, map) {
   }
   return sh;
 }
+// an outline spun round its centre line x=27 (absolute M, L, H, V only): its right half, from the bottom up
+function spunMesh(d, size, y0, color) {
+  const tk = d.match(/[MLHVZ]|-?[\d.]+/g), pts = []; let i = 0, cmd = '', x = 0, y = 0;
+  while (i < tk.length) { if (/[MLHVZ]/.test(tk[i])) cmd = tk[i++]; if (cmd === 'Z') continue;
+    if (cmd === 'H') x = +tk[i++]; else if (cmd === 'V') y = +tk[i++]; else { x = +tk[i++]; y = +tk[i++]; }
+    if (x >= 27) pts.push(new THREE.Vector2((x - 27) * size, (y0 - y) * size)); }
+  pts.sort((a, b) => a.y - b.y || b.x - a.x); pts.unshift(new THREE.Vector2(0, pts[0].y));
+  const g = new THREE.Group(), m = mesh(new THREE.LatheGeometry(pts, 10), color, { line: 0.08 }); g.add(m); g.userData.part = m; return g;
+}
 // an outline, extruded `depth` thick and centred on itself (so its ink outline grows evenly all round)
 function extrudeMesh(d, map, depth, color, o = {}) {
   const geo = new THREE.ExtrudeGeometry(pathShape(d, map), { depth, bevelEnabled: true, bevelThickness: depth * 0.25, bevelSize: depth * 0.18, bevelSegments: 1, curveSegments: 6 });
@@ -123,8 +138,9 @@ function extrudeMesh(d, map, depth, color, o = {}) {
 // A tool head as a 3D piece: the handle runs along +y and the blade points +x (thickness along z), with the eye
 // at the origin, `size` metres per icon unit. Callers turn it to fit (the hand, a toss).
 function toolHead(id, size = 0.0072) {
-  const h = TOOL_HEADS[id], g = new THREE.Group(), map = (x, y) => [(x - 27) * size, (13 - y) * size];
-  const head = extrudeMesh(h.head, map, 0.034, P[h.paint], { flat: true, line: 0.08 }); g.add(head);
+  const h = TOOL_HEADS[id], g = new THREE.Group(), y0 = h.spike ? h.spike.from : 13, map = (x, y) => [(x - 27) * size, (y0 - y) * size];
+  // the ice pick's spike is round, so its outline is spun (its right half, collar to tip) rather than pressed out
+  const head = h.spike ? spunMesh(h.head, size, y0, P[h.paint]) : extrudeMesh(h.head, map, 0.034, P[h.paint], { flat: true, line: 0.08 }); g.add(head);
   if (h.edge) g.add(extrudeMesh(h.edge, map, 0.042, P.axe, { flat: true }));
   if (h.stud) { const st = mesh(new THREE.OctahedronGeometry(0.035, 0), P.crystal, { flat: true }); const [sx, sy] = map(h.stud[0], h.stud[1]); st.position.set(sx, sy, 0.03); g.add(st); }
   g.userData.paint = head.userData.part; g.userData.id = id;
@@ -1236,7 +1252,8 @@ function makeDoll() {
   // the heads are the icons' own outlines (toolHead), turned so the handle runs forward and the blade hangs down
   const inGrip = g => { g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0))); g.position.set(0, 0, 0.44); grip.add(g); return g; };
   const axeHead = inGrip(toolHead('axe')); // the fire axe off the cruise ship: red, with a bare steel edge and a pick spike
-  const pickHead = inGrip(toolHead('pick'));
+  // the ice pick, laughably small: held like a dagger, the grip in your fist and the spike out in front
+  const pickHead = inGrip(icePick(0.0085)); pickHead.position.z = 0.12;
   pickHead.visible = false;
   const shovel = shovelModel(); shovel.position.z = -0.25; grip.add(shovel); shovel.visible = false;
   const headG = new THREE.Group(); headG.position.y = 1.0; body.add(headG);
@@ -1321,6 +1338,14 @@ function renderArmor() {
 }
 function holdTool(k) { if (doll.tool === k) return; doll.tool = k; showTool(); }
 // the Shovelboard (Dec 21): a long striped shuffleboard cue with a blue scoop on the end, the same as its icon
+// the ice pick as a whole: a stubby wooden grip with the spike head (its collar at the grip's end) pointing on along +y
+function icePick(size = 0.0072) {
+  const sp = TOOL_HEADS.pick.spike, g = new THREE.Group(), len = (sp.to - sp.from) * size, r = sp.w / 2 * size;
+  const grip = mesh(new THREE.CylinderGeometry(r * 0.92, r, len, 8), P.trunk, { line: 0.12 }); grip.position.y = -len / 2; g.add(grip);
+  const knob = mesh(new THREE.SphereGeometry(r, 8, 6), P.trunk, { line: 0.12 }); knob.position.y = -len; g.add(knob);
+  const head = toolHead('pick', size); g.add(head); g.userData.id = 'pick'; g.userData.paint = head.userData.paint; g.userData.head = head;
+  return g;
+}
 function shovelModel() {
   const g = new THREE.Group();
   const pole = mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 6), P.wood, { line: 0.15 }); pole.rotation.x = Math.PI / 2; pole.position.z = 0.67; g.add(pole);
@@ -1336,7 +1361,7 @@ function showTool() {
   doll.axeHead.visible = t === 'axe' && !!ax && ax !== 'axe2'; doll.axe2.visible = t === 'axe' && ax === 'axe2';
   doll.pickHead.visible = t === 'pick' && !!pk;
   doll.shovel.visible = t === 'shovel' && !!L.equipped(kit, 'shovel');
-  doll.handle.visible = (t === 'axe' && !!ax) || (t === 'pick' && !!pk);
+  doll.handle.visible = t === 'axe' && !!ax; // the ice pick brings its own little grip
   doll.gloves.forEach(g => { g.visible = t === 'weapon' && wp === 'gloves'; });
   renderArmor();
 }
@@ -4708,7 +4733,8 @@ function stepPockets() {
 const handOvers = [];
 function handMesh(id) {
   const g = new THREE.Group();
-  if (TOOL_HEADS[id]) { // the same head as its icon and the one in your hand, a bit bigger so it reads in the air
+  if (id === 'pick') { const o = icePick(0.0105); o.position.y = 0.05; g.add(o); } // the very same ice pick, just held up to see
+  else if (TOOL_HEADS[id]) { // the same head as its icon and the one in your hand, a bit bigger so it reads in the air
     const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 6), P.trunk, { line: 0.15 }); g.add(h);
     const hd = toolHead(id, 0.0095); hd.position.y = 0.3; g.add(hd);
   } else if (id === 'shovel') { const o = shovelModel(); o.position.z = -0.8; const w = new THREE.Group(); w.add(o); w.rotation.x = Math.PI / 2; g.add(w); }

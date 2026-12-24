@@ -11,8 +11,19 @@ test('Item art: shared tool outlines, a picture for every item, and the gallery'
   for (const id of ['axe', 'axe2', 'pick']) {
     assert(ui.itemSvg(id).includes(ui.TOOL_HEADS[id].head), id + ': the icon draws the shared outline');
     const h = ui.toolHead(id);
-    assert(h.userData.id === id && h.userData.paint.geometry.type === 'ExtrudeGeometry', id + ': the 3D head is that outline, extruded');
+    const made = id === 'pick' ? 'LatheGeometry' : 'ExtrudeGeometry'; // the ice pick's round spike is its outline spun
+    assert(h.userData.id === id && h.userData.paint.geometry.type === made, id + ': the 3D head is that outline, ' + made);
   }
+  // the ice pick (Brandon, Dec 24): laughably small, and an ice pick, not a little pickaxe: one spike, no head across
+  { // measured in the tool's own frame, so the way it's held doesn't tilt the box
+    const size = o => { const b = new THREE.Box3(), inv = new THREE.Matrix4(); o.updateMatrixWorld(true); inv.copy(o.matrixWorld).invert();
+      o.traverse(m => { if (!m.isMesh) return; m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))); });
+      return b.getSize(new THREE.Vector3()); };
+    const pick = size(ui.doll.pickHead), axe = size(ui.doll.axeHead).length() + size(ui.doll.handle).length();
+    assert(pick.length() < axe * 0.75 && pick.length() > 0.25, 'the ice pick is small but you can see it (' + pick.length().toFixed(2) + ' vs ' + axe.toFixed(2) + ')');
+    const sorted = [pick.x, pick.y, pick.z].sort((a, b) => b - a);
+    assert(sorted[0] > sorted[1] * 4, 'it is one long thin spike');
+    assert(!ui.doll.handle.visible || ui.doll.tool !== 'pick', 'with its own stubby grip'); }
   assert.strictEqual(ui.toolHead('axe').userData.paint.material.color.getHex(), data.look.palette.fireAxe, 'the fire axe head is fire-axe red');
   assert.strictEqual(ui.doll.axeHead.userData.id, 'axe', 'the axe in your hand is that same head');
   assert(ui.ICONS.axe === ui.itemSvg('axe').replace(/^<svg[^>]*>|<\/svg>$/g, ''), 'the Chop button shows the item icon');
