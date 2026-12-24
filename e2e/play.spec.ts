@@ -114,8 +114,12 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
       )
         return;
       if (await page.locator('.icard-ok').isVisible()) await page.locator('.icard-ok').tap();
-      // the bubble lets taps through: a tap anywhere on the island moves the talk on
-      else await page.touchscreen.tap(120, 300);
+      // the talk moves on only from the bubble (or the action button), not a tap anywhere on the island
+      else if (await page.locator('#talk').isVisible())
+        await page
+          .locator('#talk')
+          .tap({ timeout: 3000 })
+          .catch(() => page.locator('#act').tap());
       await page.waitForTimeout(300);
     }
   };

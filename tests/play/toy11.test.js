@@ -154,9 +154,11 @@ g.key('d',true);frame(20);g.key('d',false);const at1=A.pos.clone();frame(5);g.ke
 // tap through to his fourth line: once it has typed out he tosses you the fire axe, and the New item card shows it
 for(let i=0;i<20&&ui.talk&&ui.talk.i<3;i++){ui.nextTalk();ui.nextTalk();frame();}
 assert.strictEqual(ui.talk.i,3);
+// the gift waits for your tap: the line types out and stays up, nothing flies at you on its own (Brandon, Dec 24)
+frame(400);assert(ui.handOvers.length===0&&!ui.card.on&&tx()===ui.talk.lines[3]&&talkEl.classList.contains('ready'),'the line stays up, waiting for your tap '+JSON.stringify([ui.handOvers.length,ui.card.on,tx(),ui.talk.lines[3],talkEl.className]));
 // pockets full: he won't hand anything over until you make room (Brandon, Dec 21)
 { for(let k=0;k<ui.bar.length;k++)ui.bar[k]={id:'stone',n:L.capOf('stone')};ui.renderBar();
-  ui.nextTalk();frame(3);
+  ui.nextTalk();ui.nextTalk();frame(3);
   assert(ui.talk.full&&ui.handOvers.length===0&&tx()===L.GUIDES.owliver.full[0]&&!L.countOf(ui.bar,'axe'),'a full bar: no hand-over, and he says why');
   assert(ui.coach.on&&ui.coach.target===doc.getElementById('bar')&&doc.querySelector('.coach-tip').textContent===data.tutorial.steps.makeRoom.text,'the pointer shows you how to make room');
   ui.nextTalk();ui.nextTalk();frame(3);assert(ui.talk.i===3&&ui.talk.full&&tx()===L.GUIDES.owliver.full[0],'taps don\'t move him on');
@@ -232,11 +234,11 @@ assert(ui.intro.step==='reward'&&ui.talk,'your guide flies over with the phone')
 assert(Math.hypot(ui.gd.pos.x-A.pos.x,ui.gd.pos.z-A.pos.z)<3.8,'right beside you');assert(ui.gd.pos.z<A.pos.z-0.5,'north of you again');frame(30);assert(faceCam(),'face showing again');
 assert(job.classList.contains('hide'),'the job is done');
 const HF=Math.ceil(L.C.HAND_TIME/0.016)+3;
-ui.nextTalk();ui.nextTalk();ui.nextTalk();frame(HF); // line 1 typed out: he tosses you the phone
+ui.nextTalk();ui.nextTalk();ui.nextTalk();ui.nextTalk();frame(HF); // line 1 typed out, and a tap: he tosses you the phone
 assert(ui.hasPhone()&&!pb.classList.contains('hide')&&!doc.getElementById('hsp').classList.contains('hide'),'the phone, handed over on the gift line');
 assert(ui.card.on&&/Phone/.test(doc.querySelector('.icard-wrap').textContent),'with a New item card of its own');
 assert(!L.equipped(ui.kit,'pick'),'no ice pick yet');ui.card.close();frame(2);assert.strictEqual(ui.talk.i,2,'closing it moves the talk on');
-ui.nextTalk();frame(HF);assert(ui.card.on&&/Ice pick/.test(doc.querySelector('.icard-wrap').textContent),'the ice pick, with its own card');assert.strictEqual(L.equipped(ui.kit,'pick'),'pick','straight on');ui.card.close();frame(2);
+ui.nextTalk();ui.nextTalk();frame(HF);assert(ui.card.on&&/Ice pick/.test(doc.querySelector('.icard-wrap').textContent),'the ice pick, with its own card');assert.strictEqual(L.equipped(ui.kit,'pick'),'pick','straight on');ui.card.close();frame(2);
 for(let i=0;i<20&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
 assert.strictEqual(ui.intro.step,'done');
 // the crabs come up out of the surf, one after another, then he has a word about them

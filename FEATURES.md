@@ -81,7 +81,7 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 ## Gear (tools on your body)
 
 - Each tool you hold is the same shape as its icon: the fire axe has a red head, a steel edge and a pick spike;
-  the sturdy axe a stone head with a crystal stud; the ice pick a curved steel head; claw gloves are crab
+  the sturdy axe a stone head with a crystal stud; the ice pick, laughably small, a stubby wooden grip with one thin round steel spike, held like a dagger; claw gloves are crab
   pincers; the Shovelboard a striped cue with a blue scoop. You carry a tool tipped up in front of you, clear
   of the ground, and it tips down to swing.
 
@@ -149,8 +149,10 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 ## Castaways
 
 - John Owliver is your guide: he lives by the workbench, and you can walk up and chat any time.
-- Castaways talk in speech bubbles that type out; tap to finish a line, tap again for the next. They turn to
-  face you when you talk, and both of you cheat a little toward the camera.
+- Castaways talk in speech bubbles that type out. Tap the bubble (or the action button, or Space) to finish a
+  line, and again for the next; a tap anywhere else on the island does nothing while they talk. When they hand
+  you something, the line stays up until you tap, then they toss it over and its New item card shows. They turn
+  to face you when you talk, and both of you cheat a little toward the camera.
 - Emperor Payne Gwenn belly-slides out of the sea once you have the phone, have bonked a crab and the plaza is
   up. Owliver
   brings the news. Talk to him for his ask (a throne, at the workbench's Home tab), bring it, and he moves in:

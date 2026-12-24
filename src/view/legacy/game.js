@@ -1793,7 +1793,7 @@ window.addEventListener('pointerdown', e => {
   if (e.target instanceof Node && act.contains(e.target)) return;
   if (menuOpen || (e.target && e.target.closest && e.target.closest('[data-ui]'))) return;
   if (intro.step === 'wake') { wakeUp(); return; }
-  if (talkOn()) { nextTalk(); return; }
+  if (talkOn()) return; // talk moves on from the bubble or the button only (Brandon, Dec 24: no skipping lines by accident)
   if (introBusy()) return;
   if (joy.id !== null) return;
   if (e.clientX > innerWidth * 0.6 && e.pointerType !== 'mouse') return; // right side is for the button
@@ -4546,6 +4546,8 @@ const intro = { step: 'done', guide: 'owliver', phone: true };
 const gd = addNpc('owliver'); // your guide in the world
 let wakeHinted = false, wakeT = -1, upT = -1, introT = 0, jobFelled = false, wakeSpot = null;
 const talkEl = $('talk'), talkN = $('talkn'), talkTx = $('talkt'), jobEl = $('job');
+// tap the bubble itself to finish the line, then again for the next (or for what they're handing you)
+talkEl.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.init(); nextTalk(); });
 let talk = null; // { lines, i, shown, end, gift, give, who }
 const talkOn = () => !!talk;
 const hasPhone = () => intro.phone || intro.step === 'done';
@@ -4668,8 +4670,6 @@ function stepTalk(dt) {
     const n = Math.floor(talk.shown); if (n !== was) { talkTx.textContent = line.slice(0, n); if ((talk.blip += n - was) >= 4) { talk.blip = 0; Sfx.blip(); } }
   }
   who.speaking = talk.shown < line.length;
-  if (talk && !who.speaking && !talk.wait && !talk.full && handHere()) startHandOver(handHere());
-  if (!talk) return;
   talkEl.classList.toggle('ready', !who.speaking && !talk.wait && !talk.full);
   // over their head, kept clear of the buttons at the top and the bar at the bottom
   const head = who.on && who.look.root.visible ? new THREE.Vector3(who.pos.x, who.look.root.position.y + who.B.r * who.B.talkY, who.pos.z) : new THREE.Vector3(actor.pos.x, actor.pos.y + 2.2, actor.pos.z);
@@ -5428,7 +5428,7 @@ function frame(now) {
   onFrame(now);
   if (galAtStart) { galAtStart = false; openGallery(); }
 }
-window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, get dig() { return dig; }, startDig, nearStump, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, startTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, get dig() { return dig; }, startDig, nearStump, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,
