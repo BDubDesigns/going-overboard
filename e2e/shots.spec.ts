@@ -15,7 +15,17 @@ async function ui<T>(page: Page, body: string): Promise<T> {
   );
   return value as T;
 }
-const shot = (page: Page, name: string) => page.screenshot({ path: `e2e-shots/${name}.png` });
+// Each picture also goes into the job's log as a small JPEG in base64 lines ("SHOT name i/n data"), so it can be
+// read back where the artifact can't be downloaded.
+async function shot(page: Page, name: string): Promise<void> {
+  await page.screenshot({ path: `e2e-shots/${name}.png` });
+  if (!process.env.CI) return;
+  const jpg = (await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64');
+  const parts = jpg.match(/.{1,6000}/g) ?? [];
+  parts.forEach((part, i) => {
+    console.log(`SHOT ${name} ${String(i + 1)}/${String(parts.length)} ${part}`);
+  });
+}
 
 test('pictures: the opening, your look, a line, the item card', async ({ page }) => {
   await page.goto('/');
