@@ -33,5 +33,8 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts', 'tests/play/*.test.js'],
+    // The play-throughs calculate the whole way and never wait, so a slow computer only makes them
+    // take longer. This limit is there to catch a hang.
+    testTimeout: 60_000,
   },
 });

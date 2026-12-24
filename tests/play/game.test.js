@@ -46,7 +46,8 @@ function swingAt(h,done){
   }
   return impacts;
 }
-const sweep=()=>{frame(60);for(let n=0;n<30;n++){const d=ui.drops.find(d=>d.alive&&d.isl===A.isl);if(!d)break;const k=L.cellAt(G(),d.x,d.z);if(!L.isSolid(G(),k.c,k.r))goTo(k.c,k.r);steer(d.x,d.z,0.3,300);frame(30);}};
+// a drop can rest against a blocked tile's edge: the path ends beside that tile, near enough to pick it up
+const sweep=()=>{frame(60);for(let n=0;n<30;n++){const d=ui.drops.find(d=>d.alive&&d.isl===A.isl);if(!d)break;const k=L.cellAt(G(),d.x,d.z);goTo(k.c,k.r);steer(d.x,d.z,0.3,300);frame(30);}};
 
 // 0) start on the home grid, on the start tile, nothing overlapping
 const g0=G(),s0=g0.marks['@'][0],st=L.cellAt(g0,A.pos.x,A.pos.z);

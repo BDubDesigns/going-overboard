@@ -1,9 +1,10 @@
 // The play-through harness: runs the whole game in jsdom with real Three.js maths and a fake WebGL
 // renderer, as the toy's own tests did. Each boot is a fresh page. The game's frames are stepped by
-// hand (16 ms each), so a test is the same every run apart from the view's own Math.random.
+// hand (16 ms each) and chance runs from a seed, so a test is the same every run.
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import * as THREE_REAL from 'three';
+import { Rng } from '../../src/core/rng';
 import { createRules } from '../../src/core/rules';
 import { readSave } from '../../src/core/save';
 import { loadGameData } from '../../src/data';
@@ -51,6 +52,10 @@ export function boot(save, opts = {}) {
   });
   const w = dom.window;
   w.THREE = THREE;
+  // The page has its own Math, and the rules use this one: both follow the seed. `CHANCE=7 npm test`
+  // plays the same tests with different luck (where logs roll, which tasks come up).
+  const chance = new Rng(Number(process.env.CHANCE ?? 1));
+  Math.random = w.Math.random = () => chance.next();
   w.matchMedia = () => ({ matches: false });
   let cb = null;
   let now = 0;
