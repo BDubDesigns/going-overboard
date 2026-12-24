@@ -38,7 +38,8 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
   the grid from the island's seed, with each tree its own size and turn. The save keeps the seed, so the
   island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
   and the river bank stay clear, and a couple of trees stand near the start.
-- Where you wash up there's always a little 3x3 open patch; trees and rocks stand round it as anywhere else.
+- Where you wash up there's always a little open patch (3x3, plus two more tiles toward the camera so the
+  close-up on the sand is clear); trees and rocks stand round it as anywhere else.
 
 ## The plaza
 

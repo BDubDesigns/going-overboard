@@ -115,8 +115,8 @@ export const tuning = {
   DOUBLE_TAP: 0.4, // seconds after a tap puts a tool on when a second tap on the same slot is part of a double-tap
   WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
   // build mode (tap to place): the camera pulls back over the marker; pinch or the wheel zooms it (x this)
-  BUILD_CAM_UP: 15,
-  BUILD_CAM_BACK: 13,
+  BUILD_CAM_UP: 19,
+  BUILD_CAM_BACK: 15,
   BUILD_ZOOM_MIN: 0.55,
   BUILD_ZOOM_MAX: 1.7,
   LOOK_FACE: 0.8, // picking your look: the size of the head (with hair) the camera frames, in metres

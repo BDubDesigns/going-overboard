@@ -109,8 +109,10 @@ export const wild: GameDataInput['world']['wild'] = {
   flowers: [4, 7], // flower patches
   apart: 4, // cluster centres at least this far apart (tiles)
   clear: 2, // tiles kept clear round the start and the workbench
-  // open ground round where you wash up, in tiles: a 3x3 patch (Brandon, Dec 21). Trees and rocks stand round it
-  // as usual, so a plaza there still needs clearing; one between the camera and you or Owliver goes see-through
-  wake: { side: 1, behind: 1, toCamera: 1 },
+  // open ground round where you wash up, in tiles: a 3x3 patch (Brandon, Dec 21), plus two more tiles toward the
+  // camera (Dec 24: the close-up on the sand looked through a faded tree crown that filled the screen). Trees and
+  // rocks stand round it as usual, so a plaza there still needs clearing; one further off between the camera and
+  // you or Owliver goes see-through
+  wake: { side: 1, behind: 1, toCamera: 3 },
   nearStart: [2, 5], // at least two trees this near the start (for the first job: chop a tree)
 };
