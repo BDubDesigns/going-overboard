@@ -1795,6 +1795,7 @@ window.addEventListener('pointerdown', e => {
   if (intro.step === 'wake') { wakeUp(); return; }
   if (talkOn()) return; // talk moves on from the bubble or the button only (Brandon, Dec 24: no skipping lines by accident)
   if (introBusy()) return;
+  if (build.on) { buildDown(e); return; } // building: tap a tile, drag to look round, pinch to zoom
   if (joy.id !== null) return;
   if (e.clientX > innerWidth * 0.6 && e.pointerType !== 'mouse') return; // right side is for the button
   joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; joy.v = L.joyVec(0, 0);
@@ -1802,12 +1803,14 @@ window.addEventListener('pointerdown', e => {
   knob.style.transform = 'translate(0,0)';
 });
 window.addEventListener('pointermove', e => {
+  if (build.on) buildMove(e);
   if (e.pointerId !== joy.id) return;
   joy.v = L.joyVec(e.clientX - joy.ox, e.clientY - joy.oy);
   knob.style.transform = `translate(${joy.v.kx}px,${joy.v.ky}px)`;
 });
 function joyEnd(e) { if (e.pointerId !== joy.id) return; joy.id = null; joy.v = L.joyVec(0, 0); joyEl.style.display = 'none'; }
-window.addEventListener('pointerup', joyEnd); window.addEventListener('pointercancel', joyEnd);
+window.addEventListener('pointerup', e => { buildUp(e, true); joyEnd(e); }); window.addEventListener('pointercancel', e => { buildUp(e, false); joyEnd(e); });
+window.addEventListener('wheel', e => { if (!build.on || menuOpen) return; e.preventDefault(); buildZoom(build.zoom * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
 // jelly press: squash on the way down, bounce on the way up
 act.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Sfx.init(); act.classList.remove('jel'); act.classList.add('down'); doAction(); });
 function release() { if (!act.classList.contains('down')) return; act.classList.remove('down'); void act.offsetWidth; act.classList.add('jel'); }
@@ -1832,6 +1835,7 @@ window.addEventListener('keydown', e => {
     if (k === 'escape' || ['w', 'a', 's', 'd', 'arrowup', 'arrowdown'].includes(k) || ((chestOpen || gearOpen) && (k === 'arrowleft' || k === 'arrowright')) || (gearOpen && (k === 'g' || k === 'i') && !e.repeat) || (phoneOpen && k === 't' && !e.repeat)) closeSheet();
   } else if ((k === 'g' || k === 'i') && !e.repeat) openGear();
   else if (k === 't' && !e.repeat) openPhone();
+  else if (build.on && BUILD_KEYS[k]) { e.preventDefault(); nudgeAim(BUILD_KEYS[k][0], BUILD_KEYS[k][1]); }
   else if (k === 'b' && !e.repeat) setBuild(!build.on);
   else if (k === 'escape' && build.on) setBuild(false);
   else if ((k === 'p' || k === 'escape') && !e.repeat) openPause();
@@ -1842,7 +1846,7 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 function moveInput() {
-  if (menuOpen || sleepT >= 0 || koOn() || introBusy()) return { x: 0, y: 0, m: 0 };
+  if (menuOpen || sleepT >= 0 || koOn() || introBusy() || build.on) return { x: 0, y: 0, m: 0 }; // building: you stand still and aim with the marker
   let x = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
   let y = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (x || y) { const d = Math.hypot(x, y); return { x: x / d, y: y / d, m: 1 }; }
@@ -3751,7 +3755,7 @@ function stepSay(dt) {
    Build mode aims at the tile in front of you. Walk to aim; the action button places there, or picks up
    what is already there. Only on your home island for now (visitors' rules come with friends' islands). */
 const placed = []; // { id, isl, c, r, obj, pop }
-const build = { on: false, sel: null, cell: null, why: '', here: null };
+const build = { on: false, sel: null, cell: null, why: '', here: null, cur: null, zoom: 1, focus: new THREE.Vector3() };
 const buildEl = $('buildb'), bico = $('bico'), blab = $('blab');
 let bumpBuild = false, buildKey = '';
 const placedAt = (isl, c, r) => placed.find(q => q.isl === isl && q.c === c && q.r === r);
@@ -3764,10 +3768,15 @@ function setBuild(on) {
   if (on && (!canBuildHere() || menuOpen)) return;
   if (on === build.on) return;
   build.on = on; hideHint();
+  bptr.clear(); bgest = null; bpinch = null;
   if (on) {
-    L.cancelQueue(swing); fixSel();
-    tellOnce('build', touchy ? 'Walk to aim. Tap the button to place, or face something you placed to pick it up' : 'Walk to aim. Space places, or picks up what you face. B when done', 6);
-  }
+    L.cancelQueue(swing); fixSel(); joyEnd({ pointerId: joy.id });
+    // the marker starts on the tile in front of you (for the plaza sign, the square's middle beyond it)
+    const g = home().g, front = L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw);
+    build.cur = selId() === PZ.sign ? plazaCentre(front) : front; build.zoom = 1;
+    const p = L.center(g, build.cur.c, build.cur.r); build.focus.set(p.x, 0, p.z);
+    tellOnce('build', touchy ? 'Tap a tile to aim, drag to look around, pinch to zoom. Tap Place to put it there' : 'Arrow keys or WASD move the marker (or click a tile). Space places or picks up. B when done', 6);
+  } else build.cur = null;
   Sfx.open(); renderBar();
 }
 function updateBuildButton() {
@@ -3797,7 +3806,61 @@ const aimFill = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.8, T * 0.8), new TH
 aimEdge.rotation.x = aimFill.rotation.x = -Math.PI / 2; aimFill.position.y = 0.006; aimG.add(aimEdge, aimFill);
 const ghosts = {};
 function ghostOf(id) { if (!ghosts[id]) { ghosts[id] = makeLook(id, true); ghosts[id].visible = false; scene.add(ghosts[id]); } return ghosts[id]; }
-const WHY = { plaza: data.plaza.hint.keep, water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: 'Step back a little first', trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
+/* ---- tap to place (Brandon, Dec 21; built Dec 24): building no longer means walking her about. Build mode pulls
+   the camera back; a marker (with a ghost of what you're placing) sits on one tile. Tap a tile to move it there,
+   drag the ghost to slide it along, drag anywhere else to look around, pinch (or the mouse wheel) to zoom. On a
+   keyboard, the arrow keys or WASD step it a tile. The action button (Place / Pick up) acts on the marker's tile,
+   and Done leaves build mode. Works the same for everything you put up, the plaza sign included. ---- */
+const bptr = new Map(); let bgest = null, bpinch = null;
+const BUILD_KEYS = { arrowup: [0, -1], w: [0, -1], arrowdown: [0, 1], s: [0, 1], arrowleft: [-1, 0], a: [-1, 0], arrowright: [1, 0], d: [1, 0] };
+// the tile under a screen point, or null off the grid
+function cellUnder(x, y) {
+  const p = groundPoint(x, y); if (!p) return null;
+  const g = home().g, k = L.cellAt(g, p.x, p.z);
+  return k.c >= 0 && k.r >= 0 && k.c < g.w && k.r < g.h ? k : null;
+}
+function aimAt(k, follow) {
+  if (!k || !build.on) return;
+  if (build.cur && build.cur.c === k.c && build.cur.r === k.r) return;
+  build.cur = { c: k.c, r: k.r }; Sfx.pop(1); buzz(4);
+  if (follow) { const p = L.center(home().g, k.c, k.r); build.focus.set(p.x, 0, p.z); }
+}
+function nudgeAim(dc, dr) {
+  const g = home().g, k = build.cur || L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw);
+  aimAt({ c: Math.max(0, Math.min(g.w - 1, k.c + dc)), r: Math.max(0, Math.min(g.h - 1, k.r + dr)) }, true);
+}
+function buildZoom(z) { build.zoom = Math.max(C.BUILD_ZOOM_MIN, Math.min(C.BUILD_ZOOM_MAX, z)); }
+function buildDown(e) {
+  bptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (bptr.size >= 2) { const [a, b] = [...bptr.values()]; bpinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: build.zoom }; bgest = null; return; }
+  const k = cellUnder(e.clientX, e.clientY);
+  bgest = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, moved: false, ghost: !!(k && build.cur && k.c === build.cur.c && k.r === build.cur.r) };
+}
+function buildMove(e) {
+  if (!bptr.has(e.pointerId)) return;
+  bptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (bpinch) { if (bptr.size >= 2) { const [a, b] = [...bptr.values()]; buildZoom(bpinch.z * bpinch.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))); } return; }
+  const gs = bgest; if (!gs || gs.id !== e.pointerId) return;
+  if (!gs.moved && Math.hypot(e.clientX - gs.x0, e.clientY - gs.y0) > 10) gs.moved = true;
+  if (gs.moved) {
+    if (gs.ghost) aimAt(cellUnder(e.clientX, e.clientY)); // sliding the ghost along the grid
+    else { // looking around: the ground under your finger stays under it
+      const a = groundPoint(gs.x, gs.y), b = groundPoint(e.clientX, e.clientY);
+      if (a && b) { const g = home().g, hw = g.w * T / 2, hh = g.h * T / 2;
+        build.focus.x = Math.max(g.cx - hw, Math.min(g.cx + hw, build.focus.x + a.x - b.x)); build.focus.z = Math.max(g.cz - hh, Math.min(g.cz + hh, build.focus.z + a.z - b.z)); }
+    }
+  }
+  gs.x = e.clientX; gs.y = e.clientY;
+}
+function buildUp(e, done) {
+  if (!bptr.has(e.pointerId)) return;
+  bptr.delete(e.pointerId);
+  if (bpinch) { if (bptr.size < 2) bpinch = null; return; }
+  const gs = bgest; if (!gs || gs.id !== e.pointerId) return;
+  bgest = null;
+  if (done && !gs.moved && build.on) aimAt(cellUnder(e.clientX, e.clientY)); // a tap: the marker goes there
+}
+const WHY = { plaza: data.plaza.hint.keep, water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: "That's where you're standing. Pick another tile", trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
 function stepBuild(dt, tt) {
   for (const id in ghosts) ghosts[id].visible = false;
   build.sel = selId(); build.plaza = false;
@@ -3813,7 +3876,9 @@ function stepBuild(dt, tt) {
   }
   plazaAim.visible = false;
   if (!build.on || actor.mode !== 'walk' || actor.isl !== 0) { aimG.visible = false; build.cell = null; build.why = ''; build.here = null; return; }
-  const I = islands[0], g = I.g, k = L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw), here = placedAt(0, k.c, k.r);
+  const I = islands[0], g = I.g;
+  if (!build.cur) build.cur = L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw);
+  const k = build.cur, here = placedAt(0, k.c, k.r);
   let why;
   if (here) why = 'pick';
   else if (!build.sel) why = hasPlaceable() ? 'empty' : 'none';
@@ -3915,7 +3980,7 @@ function plazaCentre(front) {
   return { c: front.c + dc * PZ_HALF, r: front.r + dr * PZ_HALF };
 }
 function aimPlaza(front, tt) {
-  const g = home().g, k = plazaCentre(front), sq = plazaSquare(k.c, k.r), blocks = sq.map(q => plazaBlock(q.c, q.r));
+  const g = home().g, k = front, sq = plazaSquare(k.c, k.r), blocks = sq.map(q => plazaBlock(q.c, q.r)); // the marker is its middle
   tellOnce('plazaAim', PZ.hint.move, 4);
   aimG.visible = false; plazaAim.visible = true; build.plaza = true; build.cell = k; build.here = null; build.blocks = blocks;
   build.why = blocks.some(b => b === 'water' || b === 'dock') ? 'plazaWater' : blocks.some(b => b) ? 'plazaClear' : 'ok';
@@ -4038,15 +4103,13 @@ function stepActor(dt) {
   const inp = moveInput(), I = islands[actor.isl];
   stepDig(dt, inp);
   if (actor.mode === 'walk') {
-    // swinging slows you down to a shuffle
-    // in build mode a light push on the stick only turns you, so you can aim without stepping
-    const turnOnly = build.on && inp.m > 0 && inp.m < 0.3;
-    const sp = turnOnly ? 0 : actor.speed * inp.m * (swing.on ? 0.25 : 1);
+    // swinging slows you down to a shuffle (in build mode you don't walk at all: moveInput is still)
+    const sp = actor.speed * inp.m * (swing.on ? 0.25 : 1);
     if (inp.m > 0) {
       if (!told.walk) { told.walk = true; showHint(touchy ? 'Walk up to a tree and tap the button' : 'Walk up to a tree and press Space'); }
       const m = L.move(I.g, actor.pos.x, actor.pos.z, actor.pos.x + inp.x * sp * dt, actor.pos.z + inp.y * sp * dt, actor.r);
       actor.pos.x = m[0]; actor.pos.z = m[1];
-      if (!swing.on) actor.yaw = L.angTo(actor.yaw, Math.atan2(inp.x, inp.y), dt * (turnOnly ? 20 : 14));
+      if (!swing.on) actor.yaw = L.angTo(actor.yaw, Math.atan2(inp.x, inp.y), dt * 14);
     }
     // step in toward the target during the wind-up, so the tool really meets it
     if (swing.on && swingTarget && canHit(swingTarget) && swing.t < C.IMPACT) {
@@ -4312,6 +4375,7 @@ function updateButton() {
 
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3();
 let rideK = 0, wakeK = 0; const CAM_WAKE = new THREE.Vector3(0, C.WAKE_CAM_UP, C.WAKE_CAM_BACK), camFocus = new THREE.Vector3(); const camOff = new THREE.Vector3(), CAM_RIDE = new THREE.Vector3(0, 13.4, 13.6); // riding pulls the camera back a little: you see more
+let buildK = 0; const CAM_BUILD = new THREE.Vector3(0, C.BUILD_CAM_UP, C.BUILD_CAM_BACK), camBuild = new THREE.Vector3(), fBuild = new THREE.Vector3();
 const CAM_WALK = new THREE.Vector3(0, 11.5, 11.5), CAM_DOCK = new THREE.Vector3(0, 13, 14), CAM_SEA = new THREE.Vector3(6, 12, 15);
 const camUpTo = new THREE.Vector3(0, 1, 0);
 function stepCamera(dt) {
@@ -4341,8 +4405,11 @@ function stepCamera(dt) {
     rideK += ((actor.mode === 'ride' ? 1 : 0) - rideK) * Math.min(1, dt * 2);
     // facedown on the beach: close and low on your head (so the bird pecking it shows), easing back once you're up
     wakeK += ((intro.step === 'wake' && upT < W.camOutAt ? 1 : 0) - wakeK) * Math.min(1, dt * C.WAKE_CAM_EASE);
-    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK);
+    // building: pulled back over the marker, as far as you've zoomed it (build.zoom), and wherever you've dragged it
+    buildK += ((build.on && actor.mode === 'walk' ? 1 : 0) - buildK) * Math.min(1, dt * 3);
+    camOff.copy(CAM_WALK).lerp(CAM_RIDE, rideK).lerp(CAM_WAKE, wakeK).lerp(camBuild.copy(CAM_BUILD).multiplyScalar(build.zoom), buildK);
     camFocus.set(Math.sin(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK, 0, Math.cos(actor.yaw) * C.WAKE_CAM_AHEAD * wakeK).add(actor.pos);
+    if (buildK > 0.001) camFocus.lerp(fBuild.set(build.focus.x, actor.pos.y, build.focus.z), buildK);
     camPos.lerp(camFocus.clone().add(camOff), Math.min(1, dt * 5));
     camLook.lerp(camFocus.clone().add(new THREE.Vector3(0, 0.6 - 0.35 * wakeK, 0)), Math.min(1, dt * 6));
   }
@@ -5428,7 +5495,7 @@ function frame(now) {
   onFrame(now);
   if (galAtStart) { galAtStart = false; openGallery(); }
 }
-window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, startTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, get dig() { return dig; }, startDig, nearStump, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, startTalk, screenOf, build, aimAt, nudgeAim, cellUnder, buildDown, buildMove, buildUp, buildZoom, get buildK() { return buildK; }, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, get dig() { return dig; }, startDig, nearStump, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,

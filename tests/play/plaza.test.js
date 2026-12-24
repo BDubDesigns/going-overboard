@@ -85,7 +85,7 @@ test('the plaza: Owliver hands you the sign; clear the square and put it up', ()
   // nothing else can be built on it
   const lampK = { c: spot.c - 1, r: spot.r - 1 };
   ui.gain('lamp', 1); ui.setBuild(true); ui.tapSlot(ui.bar.findIndex(q => q && q.id === 'lamp'));
-  const lp = L.center(H, lampK.c, lampK.r - 1); A.pos.set(lp.x, A.pos.y, lp.z); A.yaw = 0; frame(2);
+  ui.aimAt(lampK); frame(2);
   assert.strictEqual(ui.build.why, 'plaza', 'nothing else goes on the plaza');
   ui.setBuild(false);
   // nothing grows on it: the sunrise's new trees skip it

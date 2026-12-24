@@ -45,7 +45,7 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - A while after the opening, Owliver comes over with the plaza sign and the Shovelboard (a New item card shows
   each), explains that a plaza needs clear ground (chop the trees, mine the rocks out, dig up the stumps), and
   a quest pill says to put up the plaza sign. Lose either and he hands you a spare when you chat.
-- Pick the sign in build mode and the plaza's whole 5x5 square shows on the grid in front of you: green tiles
+- Pick the sign in build mode and the plaza's whole 5x5 square shows on the grid round the marker: green tiles
   are clear, red ones have something in the way (a tree, a stump, a rock with stone left, something you
   built, the workbench, water or the dock). Tapping to place says what's in the way.
 - Mined-out rocks count as clear: the paving covers them for good. Stumps have to be dug up.
@@ -110,8 +110,11 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - The workbench crafts by tab (Tools, Outdoor, Home, Unicorn): sturdy axe, claw gloves, crab shell armor,
   fence, crystal lamp, campfire, shell chest, bed, flower crown (for your unicorn), and a castaway's gift
   (the throne) while they're asking for it.
-- Build mode places what you made on the tile grid in front of you (home island only); the action button
-  places it or picks it back up.
+- Build mode (home island only) is tap to place: she stands still and the camera pulls back over a marker
+  with a ghost of what you're placing. Tap a tile to move the marker there, drag the ghost to slide it along,
+  drag anywhere else to look around, and pinch (or the mouse wheel) to zoom. On a keyboard, the arrow keys or
+  WASD step it a tile. The action button places on the marker's tile (Place) or picks up what's there (Pick
+  up); Done (or B) leaves build mode. The marker starts on the tile in front of you.
 - Fences block. Crystal lamps light the night. The shell chest holds 10 stacks (tap to move a stack across,
   quick stack puts away anything it already holds). The bed sleeps you through the night.
 

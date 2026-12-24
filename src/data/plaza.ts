@@ -39,7 +39,7 @@ export const plaza: GameDataInput['plaza'] = {
   hint: {
     clear: 'Clear the red tiles first: {what}',
     water: 'The plaza has to fit on land you can walk to. Try somewhere else',
-    move: 'Walk to move the plaza. Red tiles have something in the way',
+    move: 'Tap a tile or drag the sign to move the plaza. Red tiles have something in the way',
     keep: 'Keep the plaza clear',
   },
 };

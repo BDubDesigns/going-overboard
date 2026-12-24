@@ -229,6 +229,53 @@ test('craft a fence at the workbench, check the phone, and the island survives a
   expect(await ui<number>(page, `return u.clock.day;`)).toBe(2);
 });
 
+test('build mode: tap a tile, then Place puts the lamp there', async ({ page }) => {
+  await page.addInitScript(
+    ([key, save]) => {
+      localStorage.setItem(key, save);
+    },
+    [
+      saves.key,
+      JSON.stringify({ ...settled, bar: [{ id: 'lamp', n: 1 }, null, null, null, null] }),
+    ] as const,
+  );
+  await page.goto('/');
+  await ready(page);
+  await ui(page, `u.crabPause = true; u.newsOff = true; u.castOff = true; return true;`);
+  await page.locator('#buildb').tap();
+  await expect.poll(() => ui<number>(page, `return u.buildK;`)).toBeGreaterThan(0.9);
+  // an open grass tile, two tiles from you, and where it is on the screen
+  const spot = await ui<{ c: number; r: number; x: number; y: number } | null>(
+    page,
+    `const g = u.islands[0].g, A = u.actor, k = L.cellAt(g, A.pos.x, A.pos.z);
+     for (const [dc, dr] of [[0, -2], [1, -2], [-1, -2], [2, -1], [-2, -1], [2, 0], [-2, 0]]) {
+       const c = k.c + dc, r = k.r + dr;
+       if (L.groundOf(g, c, r) !== 'grass' || L.isSolid(g, c, r)) continue;
+       const p = L.center(g, c, r), [x, y] = u.screenOf(new A.pos.constructor(p.x, 0.6, p.z));
+       return { c, r, x, y };
+     }
+     return null;`,
+  );
+  expect(spot).not.toBeNull();
+  if (!spot) return;
+  await page.touchscreen.tap(spot.x, spot.y);
+  await expect
+    .poll(() => ui<string>(page, `return u.build.cur.c + ',' + u.build.cur.r;`))
+    .toBe(`${String(spot.c)},${String(spot.r)}`);
+  await expect(page.locator('#act')).toHaveAttribute('aria-label', 'Place');
+  await page.locator('#act').tap();
+  await expect
+    .poll(() =>
+      ui<boolean>(
+        page,
+        `return u.placed.some(q => q.id === 'lamp' && q.c === ${String(spot.c)} && q.r === ${String(spot.r)});`,
+      ),
+    )
+    .toBe(true);
+  await page.locator('#buildb').tap();
+  await expect.poll(() => ui<boolean>(page, `return u.build.on;`)).toBe(false);
+});
+
 test('a bad save is discarded: a new island, and the log says why', async ({ page }) => {
   await page.addInitScript((key) => {
     if (!sessionStorage.getItem('seeded')) {

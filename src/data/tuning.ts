@@ -114,6 +114,11 @@ export const tuning = {
   TOOL_TILT_EASE: 14, // how fast it moves between the two (higher is quicker)
   DOUBLE_TAP: 0.4, // seconds after a tap puts a tool on when a second tap on the same slot is part of a double-tap
   WAKE_CAM_EASE: 1.4, // how fast it eases back once you wake (higher is quicker)
+  // build mode (tap to place): the camera pulls back over the marker; pinch or the wheel zooms it (x this)
+  BUILD_CAM_UP: 15,
+  BUILD_CAM_BACK: 13,
+  BUILD_ZOOM_MIN: 0.55,
+  BUILD_ZOOM_MAX: 1.7,
   LOOK_FACE: 0.8, // picking your look: the size of the head (with hair) the camera frames, in metres
   LOOK_FILL: 0.85, // and how much of the screen above the picker it fills (so the whole face, mouth too, shows)
   LOOK_CAM_UP: 0.05, // standing (from the Menu): how far it looks down at you (a slope: up per metre across)
