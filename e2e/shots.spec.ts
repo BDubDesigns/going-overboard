@@ -82,12 +82,36 @@ test('pictures: build mode, pulled back over the marker', async ({ page }) => {
   await shot(page, '08-build-zoomed-in');
 });
 
+test('pictures: the plaza sign in build mode', async ({ page }) => {
+  const save = {
+    intro: { step: 'done', guide: 'owliver', done: true },
+    day: 2,
+    t: 120,
+    bar: [{ id: 'plazaSign', n: 1 }, null, null, null, null],
+    plaza: { step: 'asked', c: -1, r: -1 },
+    uni: { met: true, name: 'Clover' },
+  };
+  await page.addInitScript(
+    ([key, s]) => {
+      localStorage.setItem(key, s);
+    },
+    [saves.key, JSON.stringify(save)] as const,
+  );
+  await page.goto('/');
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+  await ui(page, `u.crabPause = true; u.newsOff = true; u.castOff = true; return true;`);
+  await page.locator('#buildb').tap();
+  await expect.poll(() => ui<number>(page, `return u.buildK;`)).toBeGreaterThan(0.95);
+  await page.waitForTimeout(800);
+  await shot(page, '09-plaza-sign');
+});
+
 test('pictures: the item gallery', async ({ page }) => {
   await page.goto('/?gallery');
   await expect(page.locator('#gallery')).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
-  await shot(page, '09-gallery');
+  await shot(page, '10-gallery');
   await page.locator('#galtools').scrollIntoViewIfNeeded();
   await page.waitForTimeout(800);
-  await shot(page, '10-gallery-tools');
+  await shot(page, '11-gallery-tools');
 });
