@@ -27,11 +27,35 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - No crabs come out on the home island until the opening is done.
 - Only a brand new island (or Start over) starts with the opening; saves part way through pick it back up.
 
+## The home island
+
+- Bigger than it was (half again as much land north of the river). Its ground is fixed, but every new island
+  lays out its own trees (groves of green or blossom trees, and lone ones), rock piles and flower patches on
+  the grid from the island's seed, with each tree its own size and turn. The save keeps the seed, so the
+  island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
+  and the river bank stay clear, and a couple of trees stand near the start.
+- Where you wash up there's always a little 3x3 open patch; trees and rocks stand round it as anywhere else.
+
+## The plaza
+
+- A while after the opening, Owliver comes over with the plaza sign and the Shovelboard (a New item card shows
+  each), explains that a plaza needs clear ground (chop the trees, mine the rocks out, dig up the stumps), and
+  a quest pill says to put up the plaza sign. Lose either and he hands you a spare when you chat.
+- Pick the sign in build mode and the plaza's whole 5x5 square shows on the grid in front of you: green tiles
+  are clear, red ones have something in the way (a tree, a stump, a rock with stone left, something you
+  built, the workbench, water or the dock). Tapping to place says what's in the way.
+- Mined-out rocks count as clear: the paving covers them for good. Stumps have to be dug up.
+- Put the sign up and the square turns to paving round it. Owliver comes over to admire it.
+- Nothing else can be built on the plaza, and nothing grows on it (no sunrise saplings or glimmer rocks).
+- Pick the sign back up to move the plaza. It saves.
+- Your unicorn and new castaways wait until the plaza is up.
+
 ## Moving about
 
 - Walk by dragging on the left side of the screen (or WASD / arrow keys). One action button does whatever is
   in front of you.
-- Trees in the way between the camera and you (or your unicorn, a crab, a flower, a drop) fade see-through.
+- Trees in the way between the camera and you (or your unicorn, Owliver or another castaway, a crab, a flower, a
+  drop) fade see-through, the opening included.
 - Sail from the dock to Pebble Rock and back: the boat sails off screen and arrives at the other island.
 - Ride your unicorn (below).
 
@@ -54,9 +78,11 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 - Each tool you hold is the same shape as its icon: the fire axe has a red head, a steel edge and a pick spike;
   the sturdy axe a stone head with a crystal stud; the ice pick a curved steel head; claw gloves are crab
-  pincers. You carry a tool tipped up in front of you, clear of the ground, and it tips down to swing.
+  pincers; the Shovelboard a striped cue with a blue scoop. You carry a tool tipped up in front of you, clear
+  of the ground, and it tips down to swing.
 
-- Four gear slots: Axe, Pickaxe, Weapon, Armor. Walk up to something and the right tool comes out by itself.
+- Five gear slots: Axe, Pickaxe, Weapon, Armor, Shovel. Walk up to something (a stump too) and the right tool
+  comes out by itself.
 - Open Gear (top right) to put tools on or take them off: tap or double-tap a tool in your bar, hold and drag
   it to its slot, or tap a gear slot to take a tool off.
 - No weapon means you bonk with your paws. Claw gloves hit harder.
@@ -65,7 +91,10 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 ## Gathering
 
-- Chop trees for wood (the sturdy axe takes fewer hits). Felled trees leave stumps.
+- Chop trees for wood (the sturdy axe takes fewer hits). Felled trees leave stumps, which grow back into trees
+  after a whole game day.
+- Dig up a stump with the Shovelboard (a shuffleboard cue with a scoop taped on): tap at it and stay put for
+  about 4.5 seconds. Walk away and it stops, nothing lost. A dug-up stump is gone for good and its tile is clear.
 - Mine rocks for stone, sometimes crystal; any rock hit has a small chance of flint.
 - Drops (logs, stones, crystals, shells, creature drops) fly out and come to you when you walk over them.
 - Pick starflowers in Starflower Meadow, across the river.
@@ -109,7 +138,7 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 ## Your unicorn
 
-- It waits across the river in Starflower Meadow, then comes to say hi and you name it.
+- It waits across the river in Starflower Meadow. Once the plaza is up, it comes to say hi and you name it.
 - Walk up and tap to hop on, steer with the same stick (much faster), tap to hop off.
 - Ride at the river (or tap the rainbow) to leap across. The Call button brings it to you on the home island.
 
@@ -118,7 +147,8 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 - John Owliver is your guide: he lives by the workbench, and you can walk up and chat any time.
 - Castaways talk in speech bubbles that type out; tap to finish a line, tap again for the next. They turn to
   face you when you talk, and both of you cheat a little toward the camera.
-- Emperor Payne Gwenn belly-slides out of the sea once you have the phone and have bonked a crab. Owliver
+- Emperor Payne Gwenn belly-slides out of the sea once you have the phone, have bonked a crab and the plaza is
+  up. Owliver
   brings the news. Talk to him for his ask (a throne, at the workbench's Home tab), bring it, and he moves in:
   builds a hut and sits on his throne out front, getting up for a stroll now and then.
 

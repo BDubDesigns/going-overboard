@@ -4,39 +4,42 @@ import type { GameDataInput } from './schema';
 //  T tree    R rock (home rocks refill each day)  f flowers   @ start   W workbench
 //  r river (water a unicorn can leap)   P blossom tree   Q crystal rock (refills each day)
 //  * starflowers (grow only across the river)   U where your unicorn first waits
-// The home island grew 10 rows to the south for Starflower Meadow; its old rows keep their places
-// in the world (ISLAND_Z in the view), so the layout matches toy 16 tile for tile.
+// The home island grew 10 rows to the south for Starflower Meadow, then 8 columns to the east (Dec 21, the
+// plaza slice: about half again as much land north of the river). Old tiles keep their places in the world
+// (ISLAND_X and ISLAND_Z in the view), so things an old save put down stay where they were.
+// North of the river the home map is only ground: its trees, rocks and flowers are laid out per island from
+// the island's seed (`wild` below), so every new island is different but stays on the grid.
 
 export const maps: GameDataInput['world']['maps'] = {
   home: [
-    '~~~~~~~~~~~DB~~~~~~~~~',
-    '~~~~~~~~~~~D~~~~~~~~~~',
-    '~~~~~~~sssssssss~~~~~~',
-    '~~~~~ssgggggggggss~~~~',
-    '~~~ssggTgggfgggTgss~~~',
-    '~~~sggggggggggggggs~~~',
-    '~~ssgTgggRgggTgggRgs~~',
-    '~~sgggggggggggggggggs~',
-    '~~sgRggTggg@gWgTggggs~',
-    '~ssgggggggggggggggggs~',
-    '~sggTgggfgggTgggRggss~',
-    '~sggggggggggggggggss~~',
-    '~ssggRggTgggfgggTgs~~~',
-    '~~sggggggggggggggss~~~',
-    '~~ssggTgggRggTgggs~~~~',
-    '~~~sssgggggggggss~~~~~',
-    '~~~~~sssssssssss~~~~~~',
-    '~~~~~rrrrrrrrrrr~~~~~~',
-    '~~~~~rrrrrrrrrrr~~~~~~',
-    '~~~~ssggggggggggss~~~~',
-    '~~~sggP*gggfgggPggs~~~',
-    '~~~sgggggQggg*gggs~~~~',
-    '~~sgg*ggggUggggggRs~~~',
-    '~~sggggPgggg*gggggs~~~',
-    '~~~sgg*gggggggPggs~~~~',
-    '~~~~ssggfggPggggss~~~~',
-    '~~~~~~ssssssssss~~~~~~',
-    '~~~~~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~DB~~~~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~D~~~~~~~~~~~~~~~~~~',
+    '~~~~~~~sssssssss~~~~~~~~~~~~~~',
+    '~~~~~ssgggggggggssssssss~~~~~~',
+    '~~~ssggggggggggggggggggsss~~~~',
+    '~~~sgggggggggggggggggggggss~~~',
+    '~~ssggggggggggggggggggggggss~~',
+    '~~sggggggggggggggggggggggggs~~',
+    '~~sgggggggg@gWgggggggggggggs~~',
+    '~ssggggggggggggggggggggggggss~',
+    '~sgggggggggggggggggggggggggss~',
+    '~sgggggggggggggggggggggggggs~~',
+    '~ssgggggggggggggggggggggggss~~',
+    '~~sggggggggggggggggggggggss~~~',
+    '~~ssggggggggggggggggggggss~~~~',
+    '~~~sssgggggggggssssssssss~~~~~',
+    '~~~~~sssssssssss~~~~~~~~~~~~~~',
+    '~~~~~rrrrrrrrrrr~~~~~~~~~~~~~~',
+    '~~~~~rrrrrrrrrrr~~~~~~~~~~~~~~',
+    '~~~~ssggggggggggss~~~~~~~~~~~~',
+    '~~~sggP*gggfgggPggs~~~~~~~~~~~',
+    '~~~sgggggQggg*gggs~~~~~~~~~~~~',
+    '~~sgg*ggggUggggggRs~~~~~~~~~~~',
+    '~~sggggPgggg*gggggs~~~~~~~~~~~',
+    '~~~sgg*gggggggPggs~~~~~~~~~~~~',
+    '~~~~ssggfggPggggss~~~~~~~~~~~~',
+    '~~~~~~ssssssssss~~~~~~~~~~~~~~',
+    '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
   ],
   pebble: [
     '~~~~~~~~~~~~~~~~~~',
@@ -90,3 +93,24 @@ export const unicornNames: GameDataInput['world']['unicornNames'] = [
   'Pudding',
   'Bluebell',
 ];
+
+/** The home island's wild layout north of the river, picked per island from its seed (Brandon, Dec 19: the
+ *  layout stays on the grid; what's random is which tiles are filled, the clusters, tree types, and each
+ *  tree's size and turn). Groves and rock piles grow around cluster centres; nothing ever walls anything off
+ *  or blocks the way to the dock, and the start and workbench keep clear ground round them. */
+export const wild: GameDataInput['world']['wild'] = {
+  groves: [4, 6], // groves of trees
+  groveTrees: [3, 6], // trees in each grove
+  groveSpread: 2.6, // how far from its centre a grove's trees stand (tiles)
+  pinkGrove: 0.3, // chance a grove is blossom trees
+  loneTrees: [3, 6], // single trees dotted about
+  rockPiles: [3, 4], // piles of home rocks
+  pileRocks: [2, 3], // rocks in each pile
+  flowers: [4, 7], // flower patches
+  apart: 4, // cluster centres at least this far apart (tiles)
+  clear: 2, // tiles kept clear round the start and the workbench
+  // open ground round where you wash up, in tiles: a 3x3 patch (Brandon, Dec 21). Trees and rocks stand round it
+  // as usual, so a plaza there still needs clearing; one between the camera and you or Owliver goes see-through
+  wake: { side: 1, behind: 1, toCamera: 1 },
+  nearStart: [2, 5], // at least two trees this near the start (for the first job: chop a tree)
+};

@@ -244,9 +244,14 @@ scene.add(sea);
    you sail off screen from one and arrive on screen at the next, the way a friend's island will work. */
 // The home map grew 10 rows to the south (Starflower Meadow). Its centre moves 10 units south with it,
 // so every old tile, and anything an old save put there, stays where it was in the world.
-const ISLAND_Z = (L.MAPS.home.length - 18) * T / 2;
+// Dec 21 (the plaza slice) it grew 8 columns to the east; its centre moves east with it the same way.
+const ISLAND_Z = (L.MAPS.home.length - 18) * T / 2, ISLAND_X = (L.MAPS.home[0].length - 22) * T / 2;
+// The home island's trees, rocks and flowers come from its seed (L.homeMap), so the save is read before the
+// world is built. A brand new island gets a new seed; an island saved before seeds keeps the first layout.
+const saved0 = store.load();
+const homeSeed = saved0 && saved0.seed ? saved0.seed : saved0 && Object.keys(saved0).some(k => k !== 'opts') ? L.HOME_SEED : L.newSeed();
 const islands = [
-  { id: 'home', name: 'Home island', x: 0, z: ISLAND_Z, theme: 'green' },
+  { id: 'home', name: 'Home island', x: ISLAND_X, z: ISLAND_Z, theme: 'green' },
   { id: 'pebble', name: 'Pebble Rock', x: 0, z: -700, theme: 'rock' }
 ];
 const PEBBLE = 1;
@@ -255,7 +260,7 @@ const foamMat = new THREE.MeshBasicMaterial({ color: P.foam, transparent: true, 
 const hAt = (I, x, z) => L.heightAt(I.g, x, z);
 
 function buildIsland(I, idx) {
-  const g = I.g = L.makeGrid(L.MAPS[I.id], I.x, I.z);
+  const g = I.g = L.makeGrid(I.id === 'home' ? L.homeMap(homeSeed) : L.MAPS[I.id], I.x, I.z);
   I.idx = idx;
   // river tiles are water your unicorn can leap; land you can't reach on foot is across the river (the meadow)
   const riv = new Set((g.marks.r || []).map(k => k.c + ',' + k.r));
@@ -303,9 +308,9 @@ function buildIsland(I, idx) {
   I.dockEnd = ep; I.dockCell = end; I.moor = { x: bp.x, z: bp.z - I.out.z * 0.4 };
   I.moorYaw = Math.atan2(-I.out.x, -I.out.z); // a boat that has just come in faces the island
   // trees and home rocks from the map
-  (g.marks.T || []).forEach(k => { const t = makeTree(I, idx, k); trees.push(t); L.setSolid(g, k.c, k.r, true); });
-  (g.marks.P || []).forEach(k => { const t = makeTree(I, idx, k, 'pink'); trees.push(t); L.setSolid(g, k.c, k.r, true); });
-  (g.marks.R || []).forEach(k => { const rk = makeRock(idx, 'stone'); placeRock(rk, k); rocks.push(rk); });
+  (g.marks.T || []).forEach(k => { const t = makeTree(I, idx, k, I.theme === 'green' ? 'green' : undefined); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  (g.marks.P || []).forEach(k => { const t = makeTree(I, idx, k, 'pink'); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  (g.marks.R || []).forEach(k => { const rk = makeRock(idx, 'stone'); placeRock(rk, k); rk.wild = true; rocks.push(rk); });
   (g.marks.Q || []).forEach(k => { const rk = makeRock(idx, 'crystal'); placeRock(rk, k); rocks.push(rk); });
   (g.marks['*'] || []).forEach(k => blooms.push(makeBloom(I, idx, k)));
   (g.marks.W || []).forEach(k => { benches.push(makeBench(I, idx, k)); L.setSolid(g, k.c, k.r, true); });
@@ -411,7 +416,7 @@ function makeTree(I, isl, k, look) {
   const h = 1.5 + rnd() * 0.5;
   const trunk = mesh(new THREE.CylinderGeometry(0.24, 0.34, h, 7), pink ? P.trunkB : P.trunk, { flat: true, line: 0.07 });
   trunk.position.y = h / 2; pivot.add(trunk);
-  const crown = new THREE.Group(); crown.position.y = h; pivot.add(crown);
+  const crown = new THREE.Group(); crown.position.y = h; crown.scale.setScalar(0.85 + rnd() * 0.35); pivot.add(crown); // each tree its own size
   if (theme === 'pine') {
     [[0, 0.2, 1.05, 1.2], [0, 0.9, 0.82, 1.0], [0, 1.5, 0.56, 0.8]].forEach((b, i) => {
       const m = mesh(new THREE.ConeGeometry(b[2], b[3], 7), i % 2 ? P.pine2 : P.pine, { flat: true, line: 0.05 }); m.position.y = b[1]; crown.add(m);
@@ -484,6 +489,15 @@ const LOOKS = {
     const halo = glowBall(P.glow, 1.7); halo.position.y = 0.03; cage.add(halo);
     const pool = glowPool(P.glow, 3.6); pool.position.y = 0.04; g.add(pool);
     g.userData.glow = { gem, halo, pool };
+    return g;
+  },
+  // the plaza sign (Dec 21): a plank board on two posts with a gold star, facing the camera
+  plazaSign() {
+    const g = new THREE.Group();
+    [-0.48, 0.48].forEach(x => { const p = mesh(new THREE.CylinderGeometry(0.07, 0.08, 1.4, 7), P.bark, { flat: true, line: 0.12 }); p.position.set(x, 0.7, 0); g.add(p); });
+    const board = mesh(new THREE.BoxGeometry(1.45, 0.72, 0.1), P.wood, { flat: true, line: 0.06 }); board.position.y = 1.18; g.add(board);
+    const star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? 0.1 : 0.24; star[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rr, -Math.sin(a) * rr); }
+    const st = mesh(new THREE.ExtrudeGeometry(star, { depth: 0.05, bevelEnabled: false }), 0xffc93d, { flat: true, line: 0.15, cast: false }); st.position.set(0, 1.18, 0.05); g.add(st);
     return g;
   },
   // the shell chest: a wooden box with Clacker's shell as its lid, hinged at the back
@@ -607,6 +621,12 @@ function makeRock(isl, kind) {
     });
   }
   return { kind: 'rock', root, body, isl, x: 0, z: 0, cell: null, s: L.newRock(kind), squash: 0, show: 1 };
+}
+// takes a tree or rock that the home island's layout put on a tile off it again (under something you built)
+function clearWild(c, r) {
+  const g = islands[0].g, t = trees.findIndex(q => q.isl === 0 && q.wild && q.cell.c === c && q.cell.r === r), k = rocks.findIndex(q => q.isl === 0 && q.wild && q.cell && q.cell.c === c && q.cell.r === r);
+  if (t >= 0) { scene.remove(trees[t].root); trees.splice(t, 1); L.setSolid(g, c, r, false); }
+  if (k >= 0) { scene.remove(rocks[k].root); rocks.splice(k, 1); L.setSolid(g, c, r, false); }
 }
 function placeRock(rk, k) {
   const g = islands[rk.isl].g, p = L.center(g, k.c, k.r);
@@ -1218,6 +1238,7 @@ function makeDoll() {
   const axeHead = inGrip(toolHead('axe')); // the fire axe off the cruise ship: red, with a bare steel edge and a pick spike
   const pickHead = inGrip(toolHead('pick'));
   pickHead.visible = false;
+  const shovel = shovelModel(); shovel.position.z = -0.25; grip.add(shovel); shovel.visible = false;
   const headG = new THREE.Group(); headG.position.y = 1.0; body.add(headG);
   const skull = sphere(0.28, P.skin); headG.add(skull);
   // your look (dressLook): the hair and the face stickers are rebuilt in these groups when you pick
@@ -1238,7 +1259,7 @@ function makeDoll() {
   // they're on, so a helmet nods with the head and a chest plate leans with the body.
   const sock = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
   const sockets = { head: sock(headG, 0, 0, 0), chest: sock(body, 0, 0.56, 0), back: sock(body, 0, 0.58, 0), handR: sock(arms[0], 0, -0.3, 0), handL: sock(arms[1], 0, -0.3, 0) };
-  return { root, body, legs, arms, skull, hairG, faceG, grip, handle, axeHead, axe2, pickHead, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
+  return { root, body, legs, arms, skull, hairG, faceG, grip, handle, axeHead, axe2, pickHead, shovel, gloves, head: headG, sockets, stride: 0, walk: 0, tool: 'axe' };
 }
 /* toy 14: pieces that snap onto sockets, by name (an item's `fit` in the logic script names them). Each builder gets
    `cracked` (worn out armor looks pale with a crack). A piece with no builder shows as a small crate, like items. */
@@ -1299,11 +1320,22 @@ function renderArmor() {
   if (gearOpen) renderGear();
 }
 function holdTool(k) { if (doll.tool === k) return; doll.tool = k; showTool(); }
+// the Shovelboard (Dec 21): a long striped shuffleboard cue with a blue scoop on the end, the same as its icon
+function shovelModel() {
+  const g = new THREE.Group();
+  const pole = mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.35, 6), P.wood, { line: 0.15 }); pole.rotation.x = Math.PI / 2; pole.position.z = 0.67; g.add(pole);
+  [0.12, 0.22].forEach(z => { const b = mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.05, 6), 0xff4f9a, { cast: false }); b.rotation.x = Math.PI / 2; b.position.z = z; g.add(b); });
+  const cup = new THREE.Shape(); cup.moveTo(-0.22, 0); cup.bezierCurveTo(-0.24, 0.26, 0.24, 0.26, 0.22, 0); cup.lineTo(0.14, 0); cup.bezierCurveTo(0.15, 0.15, -0.15, 0.15, -0.14, 0); cup.closePath();
+  const scoop = mesh(new THREE.ExtrudeGeometry(cup, { depth: 0.07, bevelEnabled: false }), 0x7fd0e6, { flat: true, line: 0.1 });
+  scoop.rotation.x = -Math.PI / 2; scoop.position.set(0, -0.035, 1.55); g.add(scoop); // the U opens away from the pole, flat to the ground
+  return g;
+}
 // Show whatever is on in the gear slot for the job at hand ('axe' | 'pick' | 'weapon'); nothing on, empty hands.
 function showTool() {
   const t = doll.tool, ax = L.equipped(kit, 'axe'), pk = L.equipped(kit, 'pick'), wp = L.equipped(kit, 'weapon');
   doll.axeHead.visible = t === 'axe' && !!ax && ax !== 'axe2'; doll.axe2.visible = t === 'axe' && ax === 'axe2';
   doll.pickHead.visible = t === 'pick' && !!pk;
+  doll.shovel.visible = t === 'shovel' && !!L.equipped(kit, 'shovel');
   doll.handle.visible = (t === 'axe' && !!ax) || (t === 'pick' && !!pk);
   doll.gloves.forEach(g => { g.visible = t === 'weapon' && wp === 'gloves'; });
   renderArmor();
@@ -1570,6 +1602,8 @@ const touchy = window.matchMedia && matchMedia('(pointer:coarse)').matches;
 // a five-pointed star as an SVG path (for starflowers and the flower crown)
 function starPath(cx, cy, R, r) { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; d += (i ? 'L' : 'M') + (cx + Math.cos(a) * q).toFixed(1) + ' ' + (cy + Math.sin(a) * q).toFixed(1) + ' '; } return d + 'Z'; }
 const ICONS = {
+  // Dec 21: the Shovelboard, a shuffleboard cue with a scoop on the end (the action button while you dig)
+  shovel: '<g transform="translate(29 25) scale(.8) translate(-27 -27) rotate(-38 27 27)"><path d="M25 2 H29 V37 H25 Z" fill="#e8c08a" stroke="#4a2850" stroke-width="2.6" stroke-linejoin="round"/><path d="M25 6 H29 M25 10 H29" stroke="#ff4f9a" stroke-width="2.4"/><path d="M12 52 C11 37 43 37 42 52 L36 52 C36 44 18 44 18 52 Z" fill="#7fd0e6" stroke="#4a2850" stroke-width="2.6" stroke-linejoin="round"/><path d="M24 37 C24 40 30 40 30 37" fill="none" stroke="#4a2850" stroke-width="2.2"/></g>',
   talk: '<path d="M8 13 C8 9 11 6 15 6 H39 C43 6 46 9 46 13 V30 C46 34 43 37 39 37 H25 L14 47 L16 37 H15 C11 37 8 34 8 30 Z" fill="#fff6ee" stroke="#4a2850" stroke-width="4" stroke-linejoin="round"/><circle cx="18" cy="22" r="3.2" fill="#4a2850"/><circle cx="27" cy="22" r="3.2" fill="#ff4f9a"/><circle cx="36" cy="22" r="3.2" fill="#4a2850"/>',
   axe: toolIcon('axe'),
   pick: toolIcon('pick'),
@@ -1590,10 +1624,13 @@ const ICONS = {
 };
 ICONS.cook = '<path d="M9 47 L45 38 M9 38 L45 47" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M9 47 L45 38 M9 38 L45 47" stroke="#c98a5a" stroke-width="3.5" stroke-linecap="round"/>' + '<path d="M27 6 C31 15 40 18 40 30 C40 38 34 43 27 43 C20 43 14 38 14 30 C14 23 19 20 20 13 C23 17 24 20 25 22 C26 16 25 11 27 6 Z" fill="#ffa94d" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M27 22 C30 27 33 29 33 34 C33 38 30 41 27 41 C24 41 21 38 21 34 C21 30 25 28 27 22 Z" fill="#ffe36b" stroke="#4a2850" stroke-width="2.2" stroke-linejoin="round"/>';
 ICONS.light = '<path d="M9 47 L45 38 M9 38 L45 47" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M9 47 L45 38 M9 38 L45 47" stroke="#c98a5a" stroke-width="3.5" stroke-linecap="round"/><path d="M12 30 L15 15 L27 9 L39 14 L41 27 L31 37 L17 37 Z" fill="#7d7896" stroke="#4a2850" stroke-width="3" stroke-linejoin="round"/><path d="M40 4 L42 9 L47 10 L42 12 L40 17 L38 12 L33 10 L38 9 Z" fill="#ffe36b" stroke="#4a2850" stroke-width="1.6" stroke-linejoin="round"/>';
-const LABEL = { talk: 'Talk', light: 'Campfire', cook: 'Cook', axe: 'Chop', pick: 'Mine', anchor: 'Sail', hammer: 'Craft', place: 'Place', pickup: 'Pick up', bonk: 'Bonk', gloves: 'Bonk', chest: 'Open chest', sleep: 'Sleep', gear: 'Gear', uni: 'Ride', off: 'Hop off', jump: 'Leap the river', bloom: 'Pick' };
+const LABEL = { shovel: 'Dig', talk: 'Talk', light: 'Campfire', cook: 'Cook', axe: 'Chop', pick: 'Mine', anchor: 'Sail', hammer: 'Craft', place: 'Place', pickup: 'Pick up', bonk: 'Bonk', gloves: 'Bonk', chest: 'Open chest', sleep: 'Sleep', gear: 'Gear', uni: 'Ride', off: 'Hop off', jump: 'Leap the river', bloom: 'Pick' };
 // pictures of items, for the bar, the chest and the workbench
 const big = inner => '<g transform="translate(2 2) scale(1.47)">' + inner + '</g>';
 const ITEM_SVG = {
+  shovel: '<g transform="translate(29 25) scale(.8) translate(-27 -27) rotate(-38 27 27)"><path d="M25 2 H29 V37 H25 Z" fill="#e8c08a" stroke="#4a2850" stroke-width="2.6" stroke-linejoin="round"/><path d="M25 6 H29 M25 10 H29" stroke="#ff4f9a" stroke-width="2.4"/><path d="M12 52 C11 37 43 37 42 52 L36 52 C36 44 18 44 18 52 Z" fill="#7fd0e6" stroke="#4a2850" stroke-width="2.6" stroke-linejoin="round"/><path d="M24 37 C24 40 30 40 30 37" fill="none" stroke="#4a2850" stroke-width="2.2"/></g>',
+  // Dec 21: the plaza sign Owliver hands you (a board on two posts with a star)
+  plazaSign: '<path d="M17 30 V49 M37 30 V49" stroke="#4a2850" stroke-width="7" stroke-linecap="round"/><path d="M17 30 V49 M37 30 V49" stroke="#c98a5a" stroke-width="3.5" stroke-linecap="round"/><rect x="6" y="9" width="42" height="23" rx="4" fill="#e8c08a" stroke="#4a2850" stroke-width="3"/><path d="M27 12.5 L29.6 17.8 L35.4 18.5 L31.2 22.4 L32.3 28 L27 25.2 L21.7 28 L22.8 22.4 L18.6 18.5 L24.4 17.8 Z" fill="#ffc93d" stroke="#4a2850" stroke-width="2" stroke-linejoin="round"/>',
   // toy 15: the Emperor's throne (a gift: carried in your bar, handed over by talking to him)
   throne: big('<path d="M8 30 V8 C8 3 26 3 26 8 V30" fill="#e2b07e" stroke="#4a2850" stroke-width="2.5" stroke-linejoin="round"/><path d="M11 10 C11 6 23 6 23 10" fill="none" stroke="#f2b93b" stroke-width="2.5" stroke-linecap="round"/><circle cx="17" cy="12" r="2.6" fill="#ffb8d6" stroke="#4a2850" stroke-width="1.6"/><rect x="5" y="18" width="24" height="7" rx="2.5" fill="#c8324a" stroke="#4a2850" stroke-width="2.5"/><path d="M8 25 V31 M26 25 V31" stroke="#4a2850" stroke-width="3" stroke-linecap="round"/><path d="M4 31 H30" stroke="#4a2850" stroke-width="2.5" stroke-linecap="round"/>'),
   wood: big('<rect x="3" y="11" width="26" height="12" rx="6" fill="#c98a5a" stroke="#4a2850" stroke-width="2.5"/><ellipse cx="27" cy="17" rx="4" ry="6" fill="#f3d3a4" stroke="#4a2850" stroke-width="2.5"/><circle cx="27" cy="17" r="1.6" fill="#c98a5a"/>'),
@@ -1829,13 +1866,16 @@ function start(d) {
   if (d.flintDry > 0) flintDry = Math.min(C.FLINT_SURE - 1, d.flintDry | 0);
   if (d.hp >= 0 && d.hp <= health.max) health.hp = d.hp > 0 ? Math.max(0.5, Math.round(d.hp * 2) / 2) : 1; // half hearts since toy 14
   (d.placed || []).forEach(q => {
-    if (!islands[q.isl] || L.isSolid(islands[q.isl].g, q.c, q.r)) return;
+    if (!islands[q.isl]) return;
+    if (q.isl === 0) clearWild(q.c, q.r); // an island saved before seeds: its things win over the new layout
+    if (L.isSolid(islands[q.isl].g, q.c, q.r)) return;
     const p = placeItem(q.id, q.isl, q.c, q.r, false);
     if (p.store && q.store) q.store.forEach(x => { if (x && x.id && x.n > 0) L.addTo(p.store, x.id, x.n | 0); });
     if (p.cook && q.cook) p.cook = L.fireFrom(q.cook);
   });
   const hg = islands[0].g;
-  (d.grown || []).forEach(q => { if (L.groundOf(hg, q.c, q.r) === 'grass' && !L.isSolid(hg, q.c, q.r) && trees.filter(t => t.extra).length < C.EXTRA_TREES) addTree(q.c, q.r, q.young); });
+  plazaStart(d);
+  (d.grown || []).forEach(q => { if (L.groundOf(hg, q.c, q.r) === 'grass' && !L.isSolid(hg, q.c, q.r) && !inPlaza(q.c, q.r) && trees.filter(t => t.extra).length < C.EXTRA_TREES) addTree(q.c, q.r, q.young); });
   if (d.glimmer && L.groundOf(hg, d.glimmer.c, d.glimmer.r) === 'grass' && !L.isSolid(hg, d.glimmer.c, d.glimmer.r)) setGlimmer(d.glimmer, d.glimmer.left);
   (d.finds || []).slice(0, C.FINDS_MAX).forEach(q => { if (L.ITEMS[q.id] && islands[q.isl]) { const p = spawnDrop(q.id, +q.x, L.HEIGHT.sand + 0.25, +q.z, 0, 0, 0, q.isl | 0); p.find = true; } });
   (d.lost || []).slice(0, 60).forEach(q => { if (L.ITEMS[q.id] && islands[q.isl] && L.canStand(islands[q.isl].g, +q.x, +q.z, 0.2)) { const p = spawnDrop(q.id, +q.x, (L.heightAt(islands[q.isl].g, +q.x, +q.z) || 0.6) + 0.25, +q.z, 0, 0, 0, q.isl | 0); p.lost = true; p.n = Math.max(1, Math.min(L.capOf(q.id), q.n | 0 || 1)); } });
@@ -1862,7 +1902,7 @@ function start(d) {
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp, look: lookPicked ? Object.assign({}, look) : undefined,
     uni: { met: uni.met, name: uni.name }, blooms: blooms.map((b, i) => b.picked ? i : -1).filter(i => i >= 0), placed: placed.map(q => ({ id: q.id, isl: q.isl, c: q.c, r: q.r, store: q.store ? L.cloneSlots(q.store) : undefined, cook: q.cook ? L.fireSave(q.cook) : undefined })),
-    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t,
+    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed, plaza: plaza.step === 'asked' || plaza.step === 'built' ? { step: plaza.step, c: plaza.c, r: plaza.r } : undefined,
     grown: trees.filter(t => t.extra).map(t => ({ c: t.cell.c, r: t.cell.r, young: !!t.young })),
     glimmer: glimmer && glimmer.cell ? { c: glimmer.cell.c, r: glimmer.cell.r, left: glimmer.s.left } : null,
     finds: drops.filter(q => q.alive && q.find && !q.mag).map(q => ({ id: q.item, isl: q.isl, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })),
@@ -1884,6 +1924,50 @@ function nearestHit() {
     if (d < bd) { bd = d; best = h; }
   }
   return best ? { kind: best.kind, h: best, d: bd } : null;
+}
+// a stump you can dig up with the Shovelboard (Dec 21): a felled tree's stump, close enough to reach
+function nearStump() {
+  let best = null;
+  for (const t of trees) {
+    if (t.isl !== actor.isl || t.s.state !== 'down' || !t.stump.visible) continue;
+    const d = Math.hypot(t.x - actor.pos.x, t.z - actor.pos.z);
+    if (d < C.REACH && (!best || d < best.d)) best = { kind: 'stump', t, d };
+  }
+  return best;
+}
+/* ---------------- digging up a stump (Dec 21) ----------------
+   Tap at a stump with the Shovelboard on and you dig: DIG_TIME seconds of scooping, sand flying, pips filling.
+   Walk away (or get busy with anything else) and it stops, with nothing lost. Once it's out, the tree is gone
+   for good and its tile is clear. */
+let dig = null;
+const DIG_PIPS = 5;
+function startDig(t) {
+  if (dig) return;
+  face(t); holdTool('shovel'); dig = { t, k: 0, beat: 0 }; Sfx.whoosh(); log('dig.start', { c: t.cell.c, r: t.cell.r });
+}
+function stopDig() { if (dig) { dig = null; pipsEl.classList.remove('on'); } }
+function stepDig(dt, inp) {
+  if (!dig) return;
+  const t = dig.t;
+  if (actor.mode !== 'walk' || inp.m > 0.15 || menuOpen || talkOn() || build.on || t.s.state !== 'down' || !trees.includes(t) || Math.hypot(t.x - actor.pos.x, t.z - actor.pos.z) > C.REACH + 0.6 || !L.equipped(kit, 'shovel')) { stopDig(); return; }
+  dig.k += dt; dig.beat += dt;
+  if (dig.beat >= C.DIG_TIME / DIG_PIPS) { // a scoop of sand over your shoulder
+    dig.beat = 0;
+    const n = Math.min(DIG_PIPS, Math.round(dig.k / (C.DIG_TIME / DIG_PIPS)));
+    Sfx.thunk(false, n / DIG_PIPS); buzz(10); showPips(t, n, DIG_PIPS, false);
+    const dx = actor.pos.x - t.x, dz = actor.pos.z - t.z, d = Math.hypot(dx, dz) || 1;
+    chips(new THREE.Vector3(t.x, L.HEIGHT.grass + 0.2, t.z), dx / d, dz / d, P.sand, 6);
+  }
+  if (dig.k >= C.DIG_TIME) digUp(t);
+}
+function digUp(t) {
+  dig = null; const g = islands[t.isl].g;
+  showPips(t, DIG_PIPS, DIG_PIPS, true);
+  for (let i = 0; i < 8; i++) spawn('puff', t.x + (Math.random() - 0.5) * 1.2, L.HEIGHT.grass + 0.2, t.z + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5), 0.8, (Math.random() - 0.5), 0.7);
+  chips(new THREE.Vector3(t.x, L.HEIGHT.grass + 0.3, t.z), 0, 0, P.trunk, 8);
+  scene.remove(t.root); trees.splice(trees.indexOf(t), 1); L.setSolid(g, t.cell.c, t.cell.r, false);
+  shake = Math.min(1, shake + 0.25); Sfx.pop(4); log('dig.done', { c: t.cell.c, r: t.cell.r });
+  tellOnce('dugTip', 'Stump gone for good. That tile is clear now', 3);
 }
 function nearBench() {
   let best = null;
@@ -1920,7 +2004,7 @@ function nearDock() {
 }
 function pickTarget() {
   if (actor.mode !== 'walk') return null;
-  return [nearestHit(), nearDock(), nearBench(), nearChest(), nearFire(), nearBed(), nearUni(), nearBloom(), nearGuide()].filter(Boolean).sort((p, q) => p.d - q.d)[0] || null;
+  return [nearestHit(), nearStump(), nearDock(), nearBench(), nearChest(), nearFire(), nearBed(), nearUni(), nearBloom(), nearGuide()].filter(Boolean).sort((p, q) => p.d - q.d)[0] || null;
 }
 const toolFor = k => isFoe(k) ? 'weapon' : L.slotFor(k) || 'axe'; // tree -> axe, rock -> pick, crab or Bogdog -> weapon: picked for you, no switching
 function face(h) { actor.yaw = Math.atan2(h.x - actor.pos.x, h.z - actor.pos.z); }
@@ -1939,6 +2023,7 @@ function doAction() {
   if (!swing.on && target && target.kind === 'chest') { openChest(target.q); return; }
   if (!swing.on && target && target.kind === 'fire') { openCook(target.q); return; }
   if (!swing.on && target && target.kind === 'bed') { goSleep(); return; }
+  if (!swing.on && target && target.kind === 'stump') { if (!L.equipped(kit, 'shovel')) noTool('stump'); else startDig(target.t); return; }
   if (!swing.on && target && target.h && !isFoe(target.kind) && !L.equipped(kit, toolFor(target.kind))) { noTool(target.kind); return; }
   const r = L.press(swing);
   if (r === 'start') {
@@ -2143,7 +2228,7 @@ function islandNews() {
   const fits = (c, r) => {
     if (L.isSolid(g, c, r) || !awayFromYou(c, r) || crabOn(c, r)) return false;
     if (L.groundOf(g, c, r) === 'sand') return true; // shells lie on the sand; they don't block anything
-    if (!L.spaced(g, c, r) || isStart(g, c, r) || placedAt(0, c, r)) return false;
+    if (!L.spaced(g, c, r) || isStart(g, c, r) || placedAt(0, c, r) || inPlaza(c, r)) return false; // nothing grows on the plaza
     // a new tree or rock must never wall anything off or cut the way to the dock
     L.setSolid(g, c, r, true);
     const ok = L.reachCount(g, start.c, start.r) === before - 1 && !!L.path(g, start, I.dockCell);
@@ -2529,7 +2614,7 @@ function uniMove(tx, tz, speed, dt) {
 function stepUni(dt, tt) {
   const I = uniI(), g = I.g;
   // the first meeting: a little while after you start playing at home
-  if (!uni.met && !uni.needName && uni.state === 'idle' && actor.isl === 0 && uni.isl === 0 && actor.mode === 'walk' && !menuOpen && !sleepOn() && !koOn() && intro.step === 'done' && !talkOn()) { uni.meetT += dt; if (uni.meetT >= MEET_AFTER) startMeet(); }
+  if (!uni.met && !uni.needName && uni.state === 'idle' && actor.isl === 0 && uni.isl === 0 && actor.mode === 'walk' && !menuOpen && !sleepOn() && !koOn() && intro.step === 'done' && !talkOn() && (plazaUp() || !data.plaza.unicornAfter)) { uni.meetT += dt; if (uni.meetT >= MEET_AFTER) startMeet(); }
   if (uni.needName && (uni.nameT -= dt) <= 0 && actor.mode === 'walk' && !menuOpen && !sleepOn() && !koOn()) openNamer();
   if (uni.state !== 'ridden') {
     let gait = 0;
@@ -3040,7 +3125,7 @@ function stepKo(dt) {
    Tap a tool in your bar to put it on (what was on goes to the bar); tap a gear slot to take it off. */
 const gearEl = $('gear'), gslotsEl = $('gslots'), gbarEl = $('gbar'), gfootEl = $('gearfoot'), gearB = $('gearb');
 $('gico').innerHTML = ICONS.gear;
-const EMPTY_LOOK = { axe: 'axe', pick: 'pick', weapon: 'gloves', armor: 'shellArmor' };
+const EMPTY_LOOK = { axe: 'axe', pick: 'pick', weapon: 'gloves', armor: 'shellArmor', shovel: 'shovel' };
 function openGear() {
   if (menuOpen || actor.mode !== 'walk' || sleepOn() || koOn()) return;
   if (talkOn() && !gearTalkDone()) return;
@@ -3414,7 +3499,7 @@ function stepPips(dt) {
 }
 
 /* ---------------- see-through trees (Brandon's ask) ----------------
-   A tree between the camera and you, your unicorn, a crab, a starflower or something on the ground
+   A tree between the camera and you, your unicorn, a castaway, a crab, a starflower or something on the ground
    fades to see-through, and back again once it's clear. Each tree swaps to its own see-through copy of its
    materials only while it's faded, then back to the shared ones. */
 const FADE_TO = 0.28, fv = new THREE.Vector3();
@@ -3432,11 +3517,13 @@ function setTreeAlpha(t, a) {
 }
 function fadeTargets() {
   const ax = actor.pos.x, az = actor.pos.z, near = (x, z) => Math.abs(x - ax) < 16 && Math.abs(z - az) < 16;
-  const out = [{ x: ax, y: actor.pos.y + (actor.mode === 'ride' ? 1.7 : 0.9), z: az, r: 0.55 }];
+  doll.head.getWorldPosition(fv); // your head, wherever it is (lying on the beach too)
+  const out = [{ x: fv.x, y: fv.y - 0.1, z: fv.z, r: 0.6 }];
   for (const d of drops) if (d.alive && d.isl === actor.isl && near(d.x, d.z)) out.push({ x: d.x, y: d.y, z: d.z, r: 0.3 });
   for (const m of mobs) if (m.isl === actor.isl && m.root.visible && near(m.x, m.z)) out.push({ x: m.x, y: m.root.position.y + m.def.look.fade[0], z: m.z, r: m.def.look.fade[1] });
   for (const b of blooms) if (!b.picked && b.isl === actor.isl && near(b.x, b.z)) out.push({ x: b.x, y: L.HEIGHT.grass + 0.3, z: b.z, r: 0.3 });
   if (uni.met && actor.mode !== 'ride' && withUni() && near(uni.pos.x, uni.pos.z)) out.push({ x: uni.pos.x, y: uni.pos.y + 1, z: uni.pos.z, r: 0.7 });
+  if (actor.isl === 0) for (const n of npcs) if (n.on && n.look && n.look.root.visible && near(n.pos.x, n.pos.z)) out.push({ x: n.pos.x, y: n.look.root.position.y + n.B.r * 1.4, z: n.pos.z, r: n.B.r * 1.4 }); // Owliver and the castaways (Dec 21)
   return out.map(o => { const [sx, sy] = scr(o.x, o.y, o.z), [ex] = scr(o.x + o.r, o.y, o.z); return { sx, sy, sr: Math.abs(ex - sx), d: camera.position.distanceTo(fv.set(o.x, o.y, o.z)) }; });
 }
 function stepFade(dt) {
@@ -3445,7 +3532,7 @@ function stepFade(dt) {
   for (const t of trees) {
     let want = 1;
     if (t.isl === actor.isl && t.pivot.visible && Math.abs(t.x - actor.pos.x) < 18 && Math.abs(t.z - actor.pos.z) < 18) {
-      const gy = L.HEIGHT.grass, cy = gy + t.h + 0.6, cr = t.pink ? 1.45 : 1.25;
+      const cs = t.crown.scale.x, gy = L.HEIGHT.grass, cy = gy + t.h + 0.6 * cs, cr = (t.pink ? 1.45 : 1.25) * cs;
       const [cx, cyy] = scr(t.x, cy, t.z), [ex] = scr(t.x + cr, cy, t.z), crs = Math.abs(ex - cx);
       const [tx, ty] = scr(t.x, gy + t.h * 0.5, t.z), [tex] = scr(t.x + 0.35, gy + t.h * 0.5, t.z), trs = Math.abs(tex - tx);
       const td = camera.position.distanceTo(fv.set(t.x, gy + t.h * 0.6, t.z));
@@ -3685,10 +3772,10 @@ const aimFill = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.8, T * 0.8), new TH
 aimEdge.rotation.x = aimFill.rotation.x = -Math.PI / 2; aimFill.position.y = 0.006; aimG.add(aimEdge, aimFill);
 const ghosts = {};
 function ghostOf(id) { if (!ghosts[id]) { ghosts[id] = makeLook(id, true); ghosts[id].visible = false; scene.add(ghosts[id]); } return ghosts[id]; }
-const WHY = { water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: 'Step back a little first', trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
+const WHY = { plaza: data.plaza.hint.keep, water: "Can't build on water", dock: 'Keep the dock clear', taken: 'Something is already there', you: 'Step back a little first', trap: 'That would block your way to the dock', empty: 'Pick something to place from your bar', none: 'Nothing to place. Craft something at the workbench', crab: 'A crab is in the way' };
 function stepBuild(dt, tt) {
   for (const id in ghosts) ghosts[id].visible = false;
-  build.sel = selId();
+  build.sel = selId(); build.plaza = false;
   for (const q of placed) {
     if (q.pop < 1) { q.pop = Math.min(1, q.pop + dt * 3.5); const k = q.pop; q.obj.scale.setScalar(Math.max(0.01, 1 + Math.sin(k * Math.PI) * 0.22 - (1 - k) * (1 - k))); }
     else q.obj.scale.setScalar(1);
@@ -3699,11 +3786,14 @@ function stepBuild(dt, tt) {
       gl.pool.material.opacity = 0.03 + w * 0.03 + nk * 0.42; gl.pool.scale.setScalar(0.8 + nk * 0.9);
     }
   }
+  plazaAim.visible = false;
   if (!build.on || actor.mode !== 'walk' || actor.isl !== 0) { aimG.visible = false; build.cell = null; build.why = ''; build.here = null; return; }
   const I = islands[0], g = I.g, k = L.frontCell(g, actor.pos.x, actor.pos.z, actor.yaw), here = placedAt(0, k.c, k.r);
   let why;
   if (here) why = 'pick';
   else if (!build.sel) why = hasPlaceable() ? 'empty' : 'none';
+  else if (build.sel === PZ.sign) { aimPlaza(k, tt); return; } // the plaza: its whole square as an outline
+  else if (inPlaza(k.c, k.r)) why = 'plaza';
   else if (crabs.some(cr => cr.isl === 0 && cr.s.hp > 0 && L.cellAt(g, cr.x, cr.z).c === k.c && L.cellAt(g, cr.x, cr.z).r === k.r)) why = 'crab';
   else { const mk = L.cellAt(g, actor.pos.x, actor.pos.z); why = L.placeCheck(g, k.c, k.r, (L.CATALOG[build.sel] || {}).block || 1, { x: actor.pos.x, z: actor.pos.z, rr: actor.r }, I.onFoot(mk.c, mk.r) ? I.dockCell : null, g.marks.D); }
   build.cell = k; build.why = why; build.here = here;
@@ -3720,6 +3810,7 @@ function stepBuild(dt, tt) {
 }
 function buildAct() {
   if (!build.cell) return;
+  if (build.plaza) return actPlaza();
   if (build.why === 'pick') return pickUp(build.here);
   if (build.why === 'ok') return placeItem(build.sel, 0, build.cell.c, build.cell.r, true);
   Sfx.nope(); buzz(10); showHint(WHY[build.why] || "Can't build there", 2.2);
@@ -3748,12 +3839,132 @@ function pickUp(q) {
   if (q.cook && q.cook.list.length) { Sfx.nope(); buzz(10); showHint('Something is still cooking. Pick it up once it is done', 2.4); return false; }
   if (L.roomFor(bar, q.id) < 1) { fullT = -1e9; barFull('Your bar is full. Make room to pick that up'); return false; }
   scene.remove(q.obj); placed.splice(placed.indexOf(q), 1); L.setSolid(I.g, q.c, q.r, false);
+  if (q.id === PZ.sign && q.isl === 0) unpave(); // the plaza goes with its sign, to put up somewhere else
   gain(q.id, 1); fixSel();
   Sfx.lift(); buzz(12);
   popText('+1 ' + ((L.CATALOG[q.id] || {}).name || q.id), new THREE.Vector3(p.x, L.HEIGHT.grass + 1.6, p.z), false);
   for (let i = 0; i < 4; i++) spawn('puff', p.x + (Math.random() - 0.5), L.HEIGHT.grass + 0.2, p.z + (Math.random() - 0.5), 0, 0.7, 0, 0.5);
   relink(q.isl); renderBar();
   return true;
+}
+/* ---------------- the plaza (Brandon, Dec 19-20; built Dec 21) ----------------
+   A clear square (data.plaza.size) where castaways will gather: nobody builds on it and nothing grows on it.
+   After the opening, Owliver comes to you with the plaza sign. In build mode the sign shows the plaza's whole
+   square on the grid in front of you, each tile green when it's clear and red when something's in the way
+   (a tree, a stump, a rock, something you built, the workbench, water or the dock). Chop the trees, dig the
+   stumps up with the Shovelboard he hands you with the sign, mine the rocks out (a mined-out rock counts as
+   clear; the paving covers it for good), put the sign up, and the square turns to paving round it. Pick the
+   sign up again to move the plaza. */
+const PZ = data.plaza, PZ_HALF = Math.floor(PZ.size / 2);
+let plaza = { step: 'none', c: -1, r: -1 }, plazaWait = 0, plazaOff = false; // tests switch Owliver's visit off
+const plazaSet = new Set(), pavers = [];
+const inPlaza = (c, r) => plazaSet.has(c + ',' + r);
+const plazaUp = () => plaza.step === 'built' || plazaOff; // tests with the plaza job off play as if it's up
+const plazaSquare = (c, r) => { const out = []; for (let dr = -PZ_HALF; dr <= PZ_HALF; dr++) for (let dc = -PZ_HALF; dc <= PZ_HALF; dc++) out.push({ c: c + dc, r: r + dr }); return out; };
+const pzLine = l => gline(l).replace('{build}', touchy ? PZ.build.touch : PZ.build.keys);
+// why a tile can't be plaza ('' when it can)
+function plazaBlock(c, r) {
+  const I = home(), g = I.g, t = L.groundOf(g, c, r);
+  if (!t || t === 'dock' || !I.onFoot(c, r)) return 'water';
+  if ((g.marks.D || []).some(k => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) return 'dock';
+  const tr = trees.find(q => q.isl === 0 && q.cell.c === c && q.cell.r === r);
+  if (tr) return tr.s.state === 'down' ? 'stump' : 'tree'; // a stump has to be dug up (the Shovelboard)
+  const rk = rocks.find(q => q.isl === 0 && q.cell && q.cell.c === c && q.cell.r === r);
+  if (rk) return rk.s.left > 0 ? 'rock' : ''; // mined out counts as clear
+  const pq = placedAt(0, c, r); if (pq && pq.id !== PZ.sign) return 'thing';
+  if (!tr && !pq && L.isSolid(g, c, r)) return 'thing'; // the workbench, a hut
+  return '';
+}
+// the outline: one tile marker per square tile, mint when clear, pink when something's in the way
+const plazaAim = new THREE.Group(); plazaAim.visible = false; scene.add(plazaAim);
+const pzTiles = [];
+for (let i = 0; i < PZ.size * PZ.size; i++) {
+  const e = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.96, T * 0.96), new THREE.MeshBasicMaterial({ color: P.ink, transparent: true, opacity: 0.4, depthWrite: false }));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(T * 0.82, T * 0.82), new THREE.MeshBasicMaterial({ color: 0xd7f4e3, transparent: true, opacity: 0.7, depthWrite: false }));
+  e.rotation.x = f.rotation.x = -Math.PI / 2; f.position.y = 0.006;
+  const t = new THREE.Group(); t.add(e, f); plazaAim.add(t); pzTiles.push({ t, f });
+}
+// the square's middle: its near edge is the tile in front of you
+function plazaCentre(front) {
+  const dx = Math.sin(actor.yaw), dz = Math.cos(actor.yaw), dc = Math.abs(dx) > Math.abs(dz) ? Math.sign(dx) : 0, dr = dc ? 0 : Math.sign(dz) || 1;
+  return { c: front.c + dc * PZ_HALF, r: front.r + dr * PZ_HALF };
+}
+function aimPlaza(front, tt) {
+  const g = home().g, k = plazaCentre(front), sq = plazaSquare(k.c, k.r), blocks = sq.map(q => plazaBlock(q.c, q.r));
+  tellOnce('plazaAim', PZ.hint.move, 4);
+  aimG.visible = false; plazaAim.visible = true; build.plaza = true; build.cell = k; build.here = null; build.blocks = blocks;
+  build.why = blocks.some(b => b === 'water' || b === 'dock') ? 'plazaWater' : blocks.some(b => b) ? 'plazaClear' : 'ok';
+  sq.forEach((q, i) => {
+    const p = L.center(g, q.c, q.r), gy = L.HEIGHT[L.groundOf(g, q.c, q.r)] || 0.08, pt = pzTiles[i];
+    pt.t.position.set(p.x, gy + 0.03, p.z);
+    pt.f.material.color.setHex(blocks[i] ? 0xff6b8a : 0xd7f4e3); pt.f.material.opacity = blocks[i] ? 0.75 : 0.55 + 0.15 * Math.sin(tt * 5);
+  });
+  const p = L.center(g, k.c, k.r), gy = L.HEIGHT[L.groundOf(g, k.c, k.r)];
+  if (gy) { const gh = ghostOf(PZ.sign); gh.visible = true; gh.position.set(p.x, gy, p.z); ghostMat.color.setHex(build.why === 'ok' ? 0xffffff : 0xff6b8a); ghostMat.opacity = 0.45 + 0.12 * Math.sin(tt * 5); }
+}
+// what's in the way, in words: "2 trees and a rock"
+function plazaWhat(blocks) {
+  const n = k => blocks.filter(b => b === k).length, out = [];
+  [['tree', 'a tree', 'trees'], ['stump', 'a stump', 'stumps'], ['rock', 'a rock', 'rocks'], ['thing', 'something you built', 'things you built']].forEach(([k, one, many]) => { const m = n(k); if (m) out.push(m === 1 ? one : m + ' ' + many); });
+  return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
+}
+function actPlaza() {
+  if (build.why === 'ok') { placePlaza(build.cell.c, build.cell.r, true); return; }
+  Sfx.nope(); buzz(10);
+  showHint(build.why === 'plazaWater' ? PZ.hint.water : PZ.hint.clear.replace('{what}', plazaWhat(build.blocks)), 2.6);
+}
+// the paving: a slab on every tile of the square; stumps under it go for good
+function pave(c, r) {
+  unpave(); const I = home(), g = I.g;
+  plazaSquare(c, r).forEach((q, i) => {
+    plazaSet.add(q.c + ',' + q.r);
+    const t = trees.find(x => x.isl === 0 && x.cell.c === q.c && x.cell.r === q.r && x.s.state !== 'up');
+    if (t) { scene.remove(t.root); trees.splice(trees.indexOf(t), 1); L.setSolid(g, q.c, q.r, false); }
+    const rk = rocks.find(x => x.isl === 0 && x.cell && x.cell.c === q.c && x.cell.r === q.r && x.s.left <= 0);
+    if (rk && rk === glimmer) setGlimmer(null); else if (rk) { rk.cell = null; rk.root.visible = false; rocks.splice(rocks.indexOf(rk), 1); L.setSolid(g, q.c, q.r, false); }
+    const p = L.center(g, q.c, q.r), gy = L.HEIGHT[L.groundOf(g, q.c, q.r)] || L.HEIGHT.grass;
+    const slab = mesh(new THREE.BoxGeometry(T * 0.94, 0.06, T * 0.94), (q.c + q.r) % 2 ? P.pave : P.pave2, { flat: true, cast: false, recv: true, line: 0.03 });
+    slab.position.set(p.x, gy + 0.03, p.z); scene.add(slab); pavers.push(slab);
+  });
+}
+function unpave() { pavers.forEach(m => scene.remove(m)); pavers.length = 0; plazaSet.clear(); if (plaza.step === 'built') { plaza.step = 'asked'; plaza.c = plaza.r = -1; } }
+function placePlaza(c, r, juice) {
+  const q = placeItem(PZ.sign, 0, c, r, juice);
+  pave(c, r); const first = plaza.step !== 'built' && !plaza.once;
+  plaza.step = 'built'; plaza.c = c; plaza.r = r; plaza.once = true;
+  if (juice) {
+    log('plaza.built', { c, r }); Sfx.ding(); buzz([10, 40, 10]); shake = Math.min(1, shake + 0.25);
+    const p = L.center(home().g, c, r);
+    for (let i = 0; i < 16; i++) spawn('star', p.x + (Math.random() - 0.5) * T * PZ.size * 0.8, L.HEIGHT.grass + 0.4, p.z + (Math.random() - 0.5) * T * PZ.size * 0.8, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.8);
+    setBuild(false);
+    if (first) plazaTalk(PZ.built);
+  }
+  return q;
+}
+// Owliver comes over to say it (the job, a spare sign, or well done), then goes home
+function plazaTalk(lines, give) {
+  const b = besideYou();
+  npcGo(gd, b.x, b.z, () => {
+    if (talkOn()) { if (plaza.step === 'coming') plaza.step = 'none'; return; } // busy: he'll come back
+    faceEachOther(gd); Sfx.hoot();
+    startTalk(lines.map(pzLine), { who: gd, give, end: () => { if (plaza.step === 'coming') plaza.step = 'asked'; if (gd.home) npcGo(gd, gd.home.x, gd.home.z, () => { gd.yaw = 0; }); } });
+  });
+}
+const signOut = () => owned(PZ.sign) || placed.some(q => q.id === PZ.sign);
+function stepPlaza(dt) {
+  if (plazaOff || intro.step !== 'done' || plaza.step !== 'none' || !castCalm() || castNews || npcBusy(gd) || actor.mode !== 'walk') { plazaWait = 0; return; }
+  plazaWait += dt;
+  if (plazaWait >= PZ.wait) { plazaWait = 0; plaza.step = 'coming'; plazaTalk(PZ.ask, [{ line: PZ.give, item: PZ.sign, to: 'bar' }, { line: PZ.shovel, item: 'shovel', to: 'gear' }]); }
+}
+// load: a plaza that was put up comes back with its sign (the sign is with the other things you put down)
+function plazaStart(d) {
+  const z = d.plaza; if (!z) return;
+  plaza.step = z.step === 'built' ? 'built' : 'asked'; plaza.once = z.step === 'built';
+  if (plaza.step === 'built') {
+    if (!placed.some(q => q.id === PZ.sign && q.isl === 0 && q.c === z.c && q.r === z.r)) { plaza.step = 'asked'; return; }
+    plazaSquare(z.c, z.r).forEach(q => clearWild(q.c, q.r)); // an island saved before seeds: the plaza wins
+    pave(z.c, z.r); plaza.step = 'built'; plaza.c = z.c; plaza.r = z.r;
+  }
 }
 function relink(isl) { const f = fenceAt(isl); placed.forEach(q => { if (q.isl === isl && q.obj.userData.rails) setLinks(q.obj, L.links(q.c, q.r, f)); }); }
 
@@ -3800,6 +4011,7 @@ function stepShadows() {
 /* ---------------- per-frame updates ---------------- */
 function stepActor(dt) {
   const inp = moveInput(), I = islands[actor.isl];
+  stepDig(dt, inp);
   if (actor.mode === 'walk') {
     // swinging slows you down to a shuffle
     // in build mode a light push on the stick only turns you, so you can aim without stepping
@@ -3829,6 +4041,7 @@ function stepActor(dt) {
     doll.walk += ((inp.m > 0 && !swing.on ? 1 : 0) - doll.walk) * Math.min(1, dt * 10);
     doll.stride += dt * 11 * Math.max(0.3, inp.m);
     if (!swing.on && target && target.h) holdTool(toolFor(target.kind));
+    else if (!swing.on && !dig && target && target.kind === 'stump' && L.equipped(kit, 'shovel')) holdTool('shovel'); // the Shovelboard comes out by itself too
     // pushing at the river on foot: it's too wide (that's what your unicorn is for)
     if (inp.m > 0.6 && I.isRiver && L.leapAt(I.g, I.isRiver, actor.pos.x, actor.pos.z, Math.atan2(inp.x, inp.y), C.BODY)) {
       uni.footPush += dt;
@@ -3875,6 +4088,7 @@ function poseDoll(dt) {
     else { const k = (t - C.IMPACT) / (C.SWING - C.IMPACT); ra = -1.15 * (1 - k); lean = 0.2 * (1 - k); }
     if (doll.tool === 'pick') ra -= 0.25; // rocks sit lower than a trunk
   }
+  if (dig) { const k = (dig.k % 0.9) / 0.9; ra = -0.9 - 0.7 * Math.sin(k * Math.PI * 2); lean = 0.3 + 0.12 * Math.sin(k * Math.PI * 2); } // scooping
   if (koOn() && !koMoved) lean = -Math.min(1, koT / 0.45) * 1.25; // flop over backwards
   const wl = wakePose(); // washed up facedown on the beach, then getting up (data/wake.ts)
   if (wl) {
@@ -3887,7 +4101,7 @@ function poseDoll(dt) {
   doll.arms[0].rotation.z = wl ? -wl.spread : 0; doll.arms[1].rotation.z = wl ? wl.spread : 0;
   // the tool in your hand: carried tilted up and forward, so its head stays off the ground (Brandon, Dec 21: the
   // axe head dragged in the sand), and tipped down to its swinging angle while you swing or throw
-  const gripTo = swing.on || doll.throwT > 0 ? C.TOOL_SWING_TILT : -C.TOOL_CARRY_TILT;
+  const gripTo = swing.on || dig || doll.throwT > 0 ? C.TOOL_SWING_TILT : -C.TOOL_CARRY_TILT;
   doll.grip.rotation.x += (gripTo - doll.grip.rotation.x) * (1 - Math.exp(-dt * C.TOOL_TILT_EASE));
   doll.body.rotation.x = lean;
   doll.head.rotation.x = -lean * 0.5 + (wl ? wl.nod : 0);
@@ -4052,6 +4266,12 @@ function updateButton() {
     const dark = L.isNight(clock);
     setIcon('sleep', dark && !sleepOn() ? 'ready' : 'idle');
     if (dark) tellOnce('bedTip', (touchy ? 'Tap the moon' : 'Press Space') + ' to sleep until morning', 3.5);
+    return;
+  }
+  if (dig) { setIcon('shovel', 'busy'); return; }
+  if (target && target.kind === 'stump' && !swing.on) {
+    const has = !!L.equipped(kit, 'shovel'); setIcon('shovel', has ? 'ready' : 'idle');
+    if (has) tellOnce('stumpTip', 'Stumps dig up with your Shovelboard. ' + (touchy ? 'Tap' : 'Press Space') + ' and stay put', 3.5);
     return;
   }
   if (target && target.kind === 'boat' && !swing.on) {
@@ -4314,17 +4534,7 @@ function ensureLook(n) {
 }
 function ensureGuide() { ensureLook(gd); }
 // the sand tile nearest your start that isn't by the dock: where you wash up
-function findWakeSpot() {
-  const g = home().g, s = g.marks['@'][0], dock = g.marks.D || [];
-  let best = null, bd = 1e9;
-  for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
-    if (L.groundOf(g, c, r) !== 'sand' || L.isSolid(g, c, r) || !L.walkTile(g, c, r)) continue;
-    if (dock.some(k => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) continue;
-    if (!home().onFoot(c, r)) continue;
-    const d = Math.hypot(c - s.c, r - s.r); if (d < bd) { bd = d; best = { c, r }; }
-  }
-  return L.center(g, best.c, best.r);
-}
+function findWakeSpot() { const g = home().g, k = L.wakeSpot(g, home().onFoot); return L.center(g, k.c, k.r); } // the island's layout keeps the ground round it open
 // where the guide waits once the opening is over: open grass beside the workbench
 function findGuideHome() {
   const g = home().g, s = g.marks['@'][0];
@@ -4405,13 +4615,13 @@ function startTalk(lines, opts = {}) {
   const who = opts.who || gd;
   const hand = [];
   if (opts.gift !== undefined) hand.push({ line: opts.gift, id: 'phone', to: 'phone' });
-  if (opts.give) hand.push({ line: opts.give.line, id: opts.give.item, to: opts.give.to });
+  [].concat(opts.give || []).forEach(gv => hand.push({ line: gv.line, id: gv.item, to: gv.to }));
   talk = { lines: lines.map(gline), i: 0, shown: 0, end: opts.end || null, hand, wait: false, blip: 0, who, points: opts.points || null };
   talkN.textContent = who.def.name; talkEl.classList.remove('hide', 'ready'); bumpEl(talkEl);
   talkTx.textContent = ''; joyEnd({ pointerId: joy.id }); hideHint();
   (Sfx[who.B.voice] || Sfx.hoot)();
 }
-const handHere = () => talk && talk.hand.find(h => h.line === talk.i && !h.done);
+const handHere = () => talk && talk.hand.find(h => h.line === talk.i && !h.done); // one at a time, in order
 function nextTalk() {
   if (!talk || talk.wait) return;
   if (talk.full) { Sfx.nope(); shakeEl(barEl); return; } // not until you've made room
@@ -4501,7 +4711,9 @@ function handMesh(id) {
   if (TOOL_HEADS[id]) { // the same head as its icon and the one in your hand, a bit bigger so it reads in the air
     const h = mesh(new THREE.CylinderGeometry(0.035, 0.04, 0.75, 6), P.trunk, { line: 0.15 }); g.add(h);
     const hd = toolHead(id, 0.0095); hd.position.y = 0.3; g.add(hd);
-  } else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
+  } else if (id === 'shovel') { const o = shovelModel(); o.position.z = -0.8; const w = new THREE.Group(); w.add(o); w.rotation.x = Math.PI / 2; g.add(w); }
+  else if (LOOKS[id]) { const o = makeLook(id); o.scale.setScalar(0.45); o.position.y = -0.3; g.add(o); } // something to put up, shrunk
+  else { const b = mesh(new THREE.BoxGeometry(0.22, 0.36, 0.06), P.phoneCase, { flat: true, line: 0.1 }); g.add(b); }
   return g;
 }
 function startHandOver(h) {
@@ -4653,6 +4865,8 @@ function chatGuide(n = gd) {
   faceEachOther(gd);
   if (intro.step === 'gear') { const h = guideData().hello; startTalk([h[h.length - 1]]); return; }
   if (intro.step === 'job') { startTalk([guideData().nudge[gd.idleI++ % guideData().nudge.length]]); return; }
+  if (plaza.step !== 'none' && plaza.step !== 'coming' && !owned('shovel')) { startTalk(PZ.againShovel.map(pzLine), { give: { line: 0, item: 'shovel', to: 'gear' } }); return; } // a spare Shovelboard
+  if (plaza.step === 'asked' && !signOut()) { startTalk(PZ.again.map(pzLine), { give: { line: 0, item: PZ.sign, to: 'bar' } }); return; } // a spare sign
   const idle = L.castLines('owliver', 'idle', L.castHere(cast)); startTalk([idle[gd.idleI++ % idle.length]]);
 }
 // returns true when the opening (or a chat) used the tap or key
@@ -4774,7 +4988,7 @@ function findHutSpot() {
   const me = L.cellAt(g, actor.pos.x, actor.pos.z), gh = gd.home ? L.cellAt(g, gd.home.x, gd.home.z) : null;
   let best = null, bs = 1e9;
   for (let r = 0; r < g.h; r++) for (let c = 0; c < g.w; c++) {
-    if (L.groundOf(g, c, r) !== 'grass' || !I.onFoot(c, r) || L.isSolid(g, c, r) || placedAt(0, c, r) || !L.spaced(g, c, r) || isStart(g, c, r)) continue;
+    if (L.groundOf(g, c, r) !== 'grass' || !I.onFoot(c, r) || L.isSolid(g, c, r) || placedAt(0, c, r) || !L.spaced(g, c, r) || isStart(g, c, r) || inPlaza(c, r) || inPlaza(c, r + 1)) continue;
     if (!L.walkTile(g, c, r + 1) || L.groundOf(g, c, r + 1) !== 'grass' || placedAt(0, c, r + 1) || !I.onFoot(c, r + 1)) continue;
     if (dock.some(k => Math.abs(k.c - c) + Math.abs(k.r - r) < 4)) continue;
     if (Math.abs(me.c - c) <= 1 && Math.abs(me.r - r) <= 1) continue;
@@ -4925,6 +5139,7 @@ function stepCastLife(n, dt) {
 function castPill() {
   if (intro.step !== 'done') return;
   const id = Object.keys(cast).find(k => cast[k].at !== 'home');
+  if (!id && plaza.step === 'asked') { setPill(PZ.sign, PZ.pill, '0/1'); return; } // the plaza job
   if (!id) { if (pillKey) hidePill(); return; }
   const s = cast[id], q = L.castQuest(id);
   if (s.at === 'beach') setPill('talk', 'Meet the new castaway', '');
@@ -4934,7 +5149,7 @@ function castCalm() { return intro.step === 'done' && actor.isl === 0 && (actor.
 function stepCast(dt) {
   const calm = castCalm();
   if (calm && !castNews && !castOff) {
-    const id = L.castNext(cast, { phone: hasPhone(), counts: quests.counts, here: L.castHere(cast) }, castRand);
+    const id = L.castNext(cast, { phone: hasPhone(), plaza: plazaUp(), counts: quests.counts, here: L.castHere(cast) }, castRand);
     if (id) { castWait += dt; if (castWait >= CAST_WAIT) { castWait = 0; castArrive(id); } } else castWait = 0;
   }
   if (castNews && calm && actor.mode === 'walk' && !npcBusy(gd) && !npcBusy(npcOf(castNews.id) || gd)) tellNews();
@@ -5147,7 +5362,7 @@ function frame(now) {
       Sfx.whoosh();
     }
   }
-  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCast(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
+  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCast(dt); stepPlaza(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
   const tt = now / 1000;
   foamMat.opacity = (0.45 + Math.sin(tt * 0.9) * 0.18) * (0.5 + 0.5 * skyNow.day);
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 60) c.position.x = -60; });
@@ -5155,7 +5370,7 @@ function frame(now) {
   onFrame(now);
   if (galAtStart) { galAtStart = false; openGallery(); }
 }
-window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, nearFire,
+window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wakeBirds; }, card, coach, get coachStep() { return coachStep; }, get handOvers() { return handOvers; }, npcs, npcOf, get cast() { return cast; }, huts, castArrive, chatCast, findHutSpot, findArriveSpot, stepCast, npcGo, makePenguin, CAST_WAIT, get castNews() { return castNews; }, set castOff(v) { castOff = v; }, set castRand(f) { castRand = f || Math.random; }, PLIGHTS, get lightSrc() { return lightSrc; }, stepLights, intro, gd, besideYou, get talk() { return talk; }, nextTalk, wakeUp, introAct, nearGuide, findWakeSpot, get jobFelled() { return jobFelled; }, hasPhone, openCook, cookItem, lightNow: lightFireNow, logsNow, burnAll, eatSlot, buffs, stepFires, get fireOpen() { return fireOpen; }, get flintDry() { return flintDry; }, set flintDry(v) { flintDry = v; }, set flintOff(v) { flintOff = v; }, mineRock, treeGone, chatGuide, get dig() { return dig; }, startDig, nearStump, nearFire,
   actor, trees, rocks, drops, swing, islands, boat, clock, bar, kit, benches, placed, build, doAction, L, doll, crabs, health,
   tossTo, tossKind, groundPoint, seaLost, screenOf, camera, get tosses() { return tosses; }, say,
   uni, blooms, streaks, callUni, mountUni, dismountUni, startMeet, nearBloom, placeUni, leapHere, get nameOpen() { return nameOpen; }, ISLAND_Z, CAM_RIDE,
@@ -5167,7 +5382,7 @@ window.__ui = { get upT() { return upT; }, wakePose, get wakeBirds() { return wa
   bogs, get bogSaid() { return document.getElementById('bogsay').textContent; }, set bogOff(v) { mobOff.bog = v; }, set bogRand(f) { mobRand.bog = f; }, bonkBog, biteYou, bogWant, BOG,
   hurtYou, set hitRand(f) { hitRand = f || Math.random; }, get lastHit() { return lastHit; }, dress, PIECES, renderArmor, fixItem, renderHearts,
   mobs, bonkMob, mobOff, holdTool, poseDoll, look, get lookOpen() { return lookOpen; }, get lookPicked() { return lookPicked; }, openLook, finishLook, pickLook, dressLook, makeDoll, get editHold() { return editHold; }, openGallery, closeGallery, get galOpen() { return galOpen; }, itemSvg, ICONS, toolHead, TOOL_HEADS, get dex() { return dex; }, openDex, showDex, get dexOpen() { return dexOpen; }, get dexSel() { return dexSel; }, dexCam: () => dexCam, uniI: () => islands[uni.isl], board, get hop() { return hop; },
-  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
+  openPause, startOver, setSound, Sfx, TIPS, get quests() { return quests; }, openPhone, showView, collect, stampGoal, quest, questAvail, get phoneOpen() { return phoneOpen; }, get phoneView() { return phoneView; }, get paused() { return paused; }, get wiping() { return wiping; }, get saves() { return saves; }, saveLocal, readLocal, get SAVE_KEY() { return SAVE_KEY; }, homeSeed, clearWild, get plaza() { return plaza; }, set plazaOff(v) { plazaOff = v; }, plazaSet, inPlaza, plazaBlock, plazaCentre, placePlaza, plazaSquare, stepPlaza, get plazaWait() { return plazaWait; }, placeHint, placeJob, setPill, showHint, cheatCam, faceEachOther, told, get pip() { return pip; },
   set newsOff(v) { newsOff = v; }, setTab, get craftTab() { return craftTab; }, goSleep, get sleeping() { return sleepOn(); }, get glimmer() { return glimmer; }, get sky() { return skyNow; }, sun, hemi, addTree, blobs, clouds, cloudMat };
 
 /* ---------------- your look: the editor ----------------
@@ -5287,6 +5502,6 @@ function stepSaves(now) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLocal(); });
 addEventListener('pagehide', () => { saveLocal(); });
-start(readLocal() || {});
+start(saved0 || {});
 galAtStart = /[?&#]gallery\b/.test(location.search + location.hash); // opens once the first frame is drawn
 }

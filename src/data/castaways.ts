@@ -116,7 +116,7 @@ export const castaways: GameDataInput['castaways']['castaways'] = {
       voice: 'honk',
     },
     // turns up once you have the phone and have bonked a crab (so you know where shells come from)
-    gate: { phone: true, counts: { crab: 1 } },
+    gate: { phone: true, plaza: true, counts: { crab: 1 } }, // once the plaza is up (Brandon, Dec 21: he came too early)
     hello: [
       'Ah. A peasant. Good. Bow if you must, but quickly. I am very busy being shipwrecked.',
       'I am Emperor Payne Gwenn. Sovereign of the Southern Ice Shelf, Keeper of the Royal Fish, owner of one wet cape.',

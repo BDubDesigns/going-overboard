@@ -10,7 +10,8 @@ export const tuning = {
   IMPACT: 0.26, // tool meets wood or stone
   HITS: 5, // hits to fell a tree with the starting axe (the sturdy axe takes fewer, see items)
   LOGS: 3, // logs from a tree
-  REGROW: 30, // seconds until a stump grows back
+  REGROW: DAY, // a stump grows back after a whole game day (Brandon, Dec 21: not instantly); dig it up and it's gone
+  DIG_TIME: 4.5, // seconds to dig up a stump with the Shovelboard (walk away to stop; nothing lost)
   JOY_R: 56, // joystick throw in px
   DEAD: 0.12, // joystick dead zone (fraction)
   SPEED: 5.2, // walk speed, units per second

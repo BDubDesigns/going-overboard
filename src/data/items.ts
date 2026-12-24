@@ -9,6 +9,7 @@ export const gear: GameDataInput['items']['gear'] = [
   { id: 'pick', name: 'Pickaxe', job: 'Mines rocks', on: 'rock', only: 'a pickaxe' },
   { id: 'weapon', name: 'Weapon', job: 'Bonks crabs and Bogdogs', on: 'crab', only: 'a weapon' },
   { id: 'armor', name: 'Armor', job: 'Takes some of each hit', on: null, only: 'armor' },
+  { id: 'shovel', name: 'Shovel', job: 'Digs up stumps', on: 'stump', only: 'a shovel' },
 ];
 
 /* The workbench catalog. Add a row here (and, if you like, a look in the view's LOOKS) and it shows up
@@ -79,6 +80,15 @@ export const catalog: GameDataInput['items']['catalog'] = {
     block: 1,
     cost: { wood: 8, shellCracked: 2 },
     desc: 'Sleep through the night. Cracked shells make the headboard',
+  },
+  // Owliver hands it to you (not on the workbench): put it up and the plaza fills the square round it
+  plazaSign: {
+    name: 'Plaza sign',
+    kind: 'place',
+    cat: 'outdoor',
+    block: 1,
+    cost: {},
+    desc: 'Put it up in a clear square and the plaza goes down round it',
   },
   crown: {
     name: 'Flower crown',
@@ -182,6 +192,19 @@ export const items: GameDataInput['items']['items'] = {
   leather: { name: 'Leather', tier: 'drop' },
   bogCooked: { name: 'Bog roast', tier: 'food', eat: { heal: C.HEAL_BOG } },
   throne: { name: 'Throne', tier: 'one' },
+  // Dec 21 (Brandon): the first shovel is a shuffleboard cue off the cruise ship's sun deck with a scoop
+  // taped to the end. Owliver hands it over with the plaza job; it digs up a stump in DIG_TIME seconds.
+  shovel: {
+    name: 'Shovelboard',
+    tier: 'one',
+    gear: 'shovel',
+    about: 'A shuffleboard cue from the sun deck, with a scoop taped on. Digs up stumps. Slowly.',
+  },
+  plazaSign: {
+    name: 'Plaza sign',
+    tier: 'one',
+    about: 'Owliver carved it with his beak. Put it up and the plaza goes down round it.',
+  },
 };
 
 /* Sockets: named attach points on a body that gear snaps onto (no skeleton: everything is built from

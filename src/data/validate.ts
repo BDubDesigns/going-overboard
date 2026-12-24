@@ -118,6 +118,14 @@ function checkConsistency(data: GameData, ctx: z.RefinementCtx): void {
     if (!ids.includes(avatar.start[k as keyof typeof lists]))
       issue(['avatar', 'start', k], `no ${k} "${avatar.start[k as keyof typeof lists]}"`);
   }
+  // The plaza: its sign is something you put up, and the square has a middle tile.
+  if (data.items.catalog[data.plaza.sign]?.kind !== 'place')
+    issue(['plaza', 'sign'], `"${data.plaza.sign}" isn't something you put up`);
+  if (data.plaza.size % 2 !== 1)
+    issue(['plaza', 'size'], 'the plaza needs a middle tile (an odd size)');
+  if (data.plaza.give >= data.plaza.ask.length) issue(['plaza', 'give'], 'no such line');
+  if (data.plaza.shovel >= data.plaza.ask.length) issue(['plaza', 'shovel'], 'no such line');
+
   const onTabs = avatar.tabs.flatMap((t) => t.parts.map((r) => r.part));
   for (const k of Object.keys(lists))
     if (onTabs.filter((p) => p === k).length !== 1)

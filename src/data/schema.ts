@@ -49,6 +49,8 @@ export const tuningSchema = z
   .strict();
 
 const ground = z.enum(['sand', 'grass', 'stone', 'dock']);
+/** A [least, most] count, both included. */
+const fromTo = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
 export const worldSchema = z.object({
   maps: z.object({
     home: z.array(z.string().min(1)).min(1),
@@ -57,16 +59,30 @@ export const worldSchema = z.object({
   ground: z.record(z.string().length(1), ground),
   heights: z.record(ground, positive),
   unicornNames: z.array(z.string().min(1)).min(1),
+  wild: z.object({
+    groves: fromTo,
+    groveTrees: fromTo,
+    groveSpread: positive,
+    pinkGrove: z.number().min(0).max(1),
+    loneTrees: fromTo,
+    rockPiles: fromTo,
+    pileRocks: fromTo,
+    flowers: fromTo,
+    apart: positive,
+    clear: z.number().int().min(0),
+    wake: z.object({ side: count, behind: count, toCamera: count }),
+    nearStart: fromTo,
+  }),
 });
 
-const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor']);
+const gearSlot = z.enum(['axe', 'pick', 'weapon', 'armor', 'shovel']);
 export const itemsSchema = z.object({
   gear: z.array(
     z.object({
       id: gearSlot,
       name: id,
       job: id,
-      on: z.enum(['tree', 'rock', 'crab']).nullable(),
+      on: z.enum(['tree', 'rock', 'crab', 'stump']).nullable(),
       only: id,
     }),
   ),
@@ -218,6 +234,8 @@ const castawaySchema = z.object({
   gate: z
     .object({
       phone: z.boolean().optional(),
+      /** only once the plaza is up (Brandon, Dec 21) */
+      plaza: z.boolean().optional(),
       counts: z.record(id, count).optional(),
       after: z.array(id).optional(),
     })
@@ -369,6 +387,22 @@ export const avatarSchema = z.object({
     .min(1),
 });
 
+export const plazaSchema = z.object({
+  size: z.number().int().min(3),
+  sign: id,
+  wait: nonNeg,
+  unicornAfter: z.boolean(),
+  ask: lines,
+  give: count,
+  shovel: count,
+  again: lines,
+  againShovel: lines,
+  built: lines,
+  pill: id,
+  build: z.object({ touch: id, keys: id }),
+  hint: z.object({ clear: id, water: id, move: id, keep: id }),
+});
+
 /** The tutorial pointer (a pulsing ring on something, a tip box and an arrow to it) and the "New item!"
  *  card. A step names its target by a key the view knows (`gearButton`, `gearSlot:axe`, ...). */
 export const tutorialSchema = z.object({
@@ -412,6 +446,8 @@ export const gameDataShape = z.object({
   avatar: avatarSchema,
   /** The playtest log and the grown-ups' menu (src/data/logs.ts). */
   logs: logsSchema,
+  /** The plaza and its sign (src/data/plaza.ts). */
+  plaza: plazaSchema,
 });
 
 /** The data as written in src/data (before validation). */

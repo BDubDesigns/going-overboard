@@ -24,15 +24,17 @@ import { tuning } from './tuning';
 import { tutorial } from './tutorial';
 import { avatar } from './avatar';
 import { wake } from './wake';
+import { plaza } from './plaza';
 import { parseGameData } from './validate';
-import { ground, heights, maps, unicornNames } from './world';
+import { ground, heights, maps, unicornNames, wild } from './world';
 
 export * from './schema';
 export { GameDataError, parseGameData } from './validate';
 
 export const rawGameData: GameDataInput = {
   tuning,
-  world: { maps, ground, heights, unicornNames },
+  world: { maps, ground, heights, unicornNames, wild },
+  plaza,
   items: { gear, catalog, recipes, cats, tiers, unknownCap, items, sockets, cook, cooks },
   creatures: { creatures, creatureIds, bestiary },
   castaways: { gaits, castaways, speech },

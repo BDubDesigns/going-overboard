@@ -241,7 +241,7 @@ ok(HZ.marks.D.every(d=>hz.every(k=>Math.abs(k.c-d.c)+Math.abs(k.r-d.r)>C.CRAB_CA
  let anySap=false;for(let d=2;d<40;d++)if(L.morning(d,beach,open,fits,{trees:C.EXTRA_TREES}).sapling)anySap=true;ok(!anySap,'no more saplings once the island has its extra trees');
  ok(L.morning(7,beach,open,()=>false,{}).shells.length===0,'nothing goes where it does not fit');}
 // ---- gear: one slot per job, used by itself ----
-{const k=L.newKit();ok(L.GEAR.map(g=>g.id).join()==='axe,pick,weapon,armor'&&k.gear.length===4,'four gear slots: axe, pickaxe, weapon, armor (toy 14)');
+{const k=L.newKit();ok(L.GEAR.map(g=>g.id).join()==='axe,pick,weapon,armor,shovel'&&k.gear.length===5,'gear slots: axe, pickaxe, weapon, armor (toy 14), shovel (Dec 21)');
  ok(L.equipped(k,'axe')==='axe'&&L.equipped(k,'pick')==='pick'&&L.equipped(k,'weapon')===null&&L.equipped(k,'armor')===null,'you start with an axe and a pickaxe on, no weapon');
  ok(L.slotFor('tree')==='axe'&&L.slotFor('rock')==='pick'&&L.slotFor('crab')==='weapon','trees get the axe, rocks the pickaxe, crabs the weapon');
  ok(L.weaponDmg(k)===1&&C.CRAB_HP===3,'no weapon: paws bonk for 1, a crab takes 3');

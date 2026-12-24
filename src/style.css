@@ -219,7 +219,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #hint.off{pointer-events:none}
 #gearb:active{transform:translateY(3px) scale(1.06,.9);box-shadow:0 1px 0 var(--ink)}
 /* gear sheet: one big slot per job, your bar under them */
-.gearrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 2px}
+.gearrow{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:0 2px}
 .gearrow .gs{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .gearrow .slot{width:100%;height:auto;aspect-ratio:1;max-width:96px;background:var(--mint)}
 .gearrow .slot.empty{background:rgba(215,244,227,.5)}
