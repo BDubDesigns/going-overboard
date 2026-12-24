@@ -69,4 +69,4 @@ test('the opening: the camera always sees you and Owliver', () => {
     assert(ui.talk, 'seed ' + seed + ': Owliver says hello');
     assert.strictEqual(g.errs.length, 0, g.errs.join(' | '));
   }
-}, 60_000); // six whole openings
+});

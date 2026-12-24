@@ -4778,33 +4778,6 @@ function wakeUp() {
   if (wakeT < C.WAKE_LOCK) return; // still out cold: the first few seconds ignore taps
   log('intro.wake', {});
   upT = 0; hideHint(); Sfx.pop(2); buzz(8); // the birds go once your head starts to turn (data/wake.ts)
-  const lids = $('lids'); lids.classList.remove('blink'); void lids.offsetWidth; lids.classList.add('blink'); // your eyes open
-}
-/* ---- the opening as a little film (Brandon, Dec 24): while you lie there and pick your look there are no
-   controls, just letterbox bars, a lens flare off a low sun that drifts as the camera moves, and glints on the
-   water. Once you're up (the get-up done), the bars slide away and the controls ease in. ---- */
-const flareEl = $('flare'), FLARE = [[0, 260, 'rgba(255,236,190,.55)'], [0.32, 70, 'rgba(255,190,220,.28)'], [0.55, 34, 'rgba(190,230,255,.35)'], [1.05, 110, 'rgba(255,214,170,.16)'], [1.45, 52, 'rgba(210,190,255,.24)']];
-[...flareEl.children].forEach((el, i) => { const [, d, c] = FLARE[i]; el.style.width = el.style.height = d + 'px'; el.style.background = 'radial-gradient(circle, ' + c + ' 0%, transparent 70%)'; });
-let cineOn = false, cineOutT = 0, glintT = 0;
-const sunAt = new THREE.Vector3();
-function stepCinema(dt) {
-  const on = intro.step === 'wake';
-  if (on !== cineOn) { cineOn = on; document.body.classList.toggle('cine', on); if (!on) { document.body.classList.add('cine-out'); cineOutT = 1.6; } }
-  if (cineOutT > 0 && (cineOutT -= dt) <= 0) document.body.classList.remove('cine-out');
-  document.body.classList.toggle('picking', on && lookOpen);
-  if (!on) return;
-  // the flare: from a low sun up and off to the north-east, clamped to the top right of the screen
-  sunAt.set(actor.pos.x + 16, 10, actor.pos.z - 34).project(camera);
-  const W2 = innerWidth, H2 = innerHeight;
-  const sx = Math.max(W2 * 0.6, Math.min(W2 * 0.96, (sunAt.x + 1) / 2 * W2)), sy = Math.max(H2 * 0.07, Math.min(H2 * 0.3, (1 - sunAt.y) / 2 * H2));
-  const cx = W2 / 2, cy = H2 * 0.55;
-  [...flareEl.children].forEach((el, i) => { const k = FLARE[i][0]; el.style.left = (sx + (cx - sx) * k).toFixed(1) + 'px'; el.style.top = (sy + (cy - sy) * k).toFixed(1) + 'px'; });
-  // glints of sun on the water in front of you
-  if (actor.isl === 0 && (glintT -= dt) <= 0) {
-    glintT = 0.12 + Math.random() * 0.2;
-    const x = actor.pos.x + (Math.random() - 0.5) * 18, z = actor.pos.z - 3 - Math.random() * 14;
-    if (!L.groundAt(home().g, x, z)) spawn('spark', x, 0.1, z, 0, 0.35, 0, 0.5, 0xffffff);
-  }
 }
 function meetGuide() {
   const p = besideYou(); faceEachOther();
@@ -5389,7 +5362,7 @@ function frame(now) {
       Sfx.whoosh();
     }
   }
-  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCinema(dt); stepCast(dt); stepPlaza(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
+  stepActor(dt); poseDoll(dt); stepTrees(dt); stepRocks(dt); stepDrops(dt); stepParts(dt); stepMobs(dt, now / 1000); stepMobSay(dt); stepUni(dt, now / 1000); stepBlooms(dt, now / 1000); stepRiver(dt, now / 1000); stepTosses(dt); stepIntro(dt, now / 1000); stepCast(dt); stepPlaza(dt); stepTalk(dt); stepSay(dt); stepTips(dt); stepPips(dt); stepBench(dt, now / 1000); stepFires(dt, now / 1000); stepBuffs(dt); stepChests(dt); stepBuild(dt, now / 1000); updateButton(); updateBuildButton(); stepHealth(dt); stepHud(); stepJelly(now / 1000); stepCamera(dt); stepFade(dt); stepShadows(); stepLights(now / 1000);
   const tt = now / 1000;
   foamMat.opacity = (0.45 + Math.sin(tt * 0.9) * 0.18) * (0.5 + 0.5 * skyNow.day);
   clouds.forEach((c, i) => { c.position.x += dt * (0.4 + i * 0.05); if (c.position.x > 60) c.position.x = -60; });
