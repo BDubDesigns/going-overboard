@@ -428,3 +428,22 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .lchip:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 #lookok{margin-top:8px}
 #hint:empty{display:none}
+/* the opening (Brandon, Dec 24): no controls until she's up and has picked her look; letterbox bars, a lens
+   flare off a low sun, a blink on the waking tap. The controls ease back in once she's standing. */
+body.cine .hud,body.cine #joy,body.cine #act,body.cine #buildb,body.cine #bar,body.cine #hearts,body.cine #menub,body.cine #phoneb,body.cine #hsp,body.cine #gearb,body.cine #callb,body.cine #job,body.cine #buff{opacity:0!important;pointer-events:none!important}
+body.cine-out .hud,body.cine-out #act,body.cine-out #bar,body.cine-out #hearts,body.cine-out #menub,body.cine-out #gearb{animation:cineIn 1.1s ease-out both}
+body.cine-out #bar{animation-delay:.15s}body.cine-out #act,body.cine-out #hearts{animation-delay:.3s}
+@keyframes cineIn{from{opacity:0}to{opacity:1}}
+.lbox{position:fixed;left:0;right:0;height:9vh;height:9dvh;background:#1e1430;z-index:1;pointer-events:none;transition:transform 1.1s cubic-bezier(.6,0,.2,1)}
+.lbox.top{top:0;transform:translateY(-101%)}.lbox.bot{bottom:0;transform:translateY(101%)}
+body.cine .lbox{transform:none}
+body.cine.picking .lbox.top{transform:translateY(-101%)}body.cine.picking .lbox.bot{transform:translateY(101%)}
+body.cine #hint{z-index:3}
+#flare{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.4s;mix-blend-mode:screen}
+body.cine #flare{opacity:1}body.cine.picking #flare{opacity:0}
+#flare i{position:absolute;left:0;top:0;border-radius:50%;transform:translate(-50%,-50%)}
+#lids{position:fixed;inset:0;pointer-events:none;z-index:2}
+#lids i{position:absolute;left:0;right:0;height:51%;background:#1e1430;transform:scaleY(0)}
+#lids i:first-child{top:0;transform-origin:top}#lids i:last-child{bottom:0;transform-origin:bottom}
+#lids.blink i{animation:blink .5s ease-in-out}
+@keyframes blink{0%{transform:scaleY(0)}35%,45%{transform:scaleY(1)}100%{transform:scaleY(0)}}

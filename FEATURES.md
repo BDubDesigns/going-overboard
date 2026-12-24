@@ -8,6 +8,10 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 ## The opening
 
+- The opening plays like a little film: no controls on screen while you lie on the beach and pick your look,
+  just letterbox bars, a lens flare off a low sun that drifts as the camera moves, glints on the water and a
+  blink when you wake. Once you're up, the bars slide away and the controls ease in. A saved island has its
+  controls from the start.
 - Wash up facedown on the home island's beach with nothing at all. Little birds poke about, one pecking the
   back of your head. Taps do nothing for the first 3 seconds, then a tap wakes you.
 - Get up slowly: turn your head to the camera and shake it in the sand (that scares the birds off), push up
