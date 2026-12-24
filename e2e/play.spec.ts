@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { saves } from '../src/data/saves';
-import { tapPattern } from './gesture';
+import { openMenu } from './gesture';
 
 /**
  * The game on a phone: wake up (taps wait a few seconds), get the fire axe and put it on with the
@@ -11,8 +11,9 @@ import { tapPattern } from './gesture';
  */
 
 // These play for a while in game time, which runs slow when software 3D drops frames (CI): the
-// wake-and-chop test takes about 30 s there.
-test.describe.configure({ timeout: 120_000 });
+// wake-and-chop test takes 1.5 to 2 minutes there since the island grew (Dec 21), more on an island
+// whose random layout puts more trees in view, so it gets three.
+test.describe.configure({ timeout: 180_000 });
 
 /** Runs `body` in the page with `u` = window.__ui, and returns its result. */
 async function ui<T>(page: Page, body: string): Promise<T> {
@@ -114,8 +115,12 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
       )
         return;
       if (await page.locator('.icard-ok').isVisible()) await page.locator('.icard-ok').tap();
-      // the bubble lets taps through: a tap anywhere on the island moves the talk on
-      else await page.touchscreen.tap(120, 300);
+      // the talk moves on only from the bubble (or the action button), not a tap anywhere on the island
+      else if (await page.locator('#talk').isVisible())
+        await page
+          .locator('#talk')
+          .tap({ timeout: 3000 })
+          .catch(() => page.locator('#act').tap());
       await page.waitForTimeout(300);
     }
   };
@@ -152,8 +157,10 @@ test('wake up on the beach, then chop down a tree', async ({ page }) => {
   });
   expect(clear).toBe(true);
   // double-tap the axe in your bar (holding and dragging works too): it goes on
+  // (the first tap already puts it on, and the page closes a moment later: tap again only if it's still open)
   await page.locator('#gbar .slot').first().tap();
-  await page.locator('#gbar .slot').first().tap();
+  if (!(await ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)))
+    await page.locator('#gbar .slot').first().tap({ timeout: 5000 });
   await expect.poll(() => ui<string | null>(page, `return L.equipped(u.kit, 'axe');`)).toBe('axe');
   await expect(page.locator('.coach')).toBeHidden();
   // he explains tool buttons, then the job starts
@@ -246,8 +253,8 @@ test('a bad save is discarded: a new island, and the log says why', async ({ pag
     posted.push(route.request().postDataJSON() as (typeof posted)[number]);
     await route.fulfill({ json: { code: 'K7QX', key: 'x' } });
   });
-  await tapPattern(page);
   const menu = page.getByRole('dialog', { name: 'Debug menu' });
+  await openMenu(page, menu);
   await menu.getByRole('button', { name: 'Send logs' }).tap();
   await expect(menu.getByLabel('Log code')).toHaveText('K7QX');
   const discarded = posted[0]?.events.find((event) => event.type === 'save.discarded');
