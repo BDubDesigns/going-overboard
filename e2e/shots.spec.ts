@@ -58,6 +58,20 @@ test('pictures: the opening, your look, a line, the item card', async ({ page })
   await shot(page, '06-item-card');
 });
 
+// the close-up on the sand on a few islands (Dec 24: only low things between the camera and you)
+for (const seed of [2, 77, 4242])
+  test(`pictures: the close-up on island ${String(seed)}`, async ({ page }) => {
+    await page.goto(`/?seed=${String(seed)}`);
+    await expect(page.locator('body')).toHaveAttribute('data-view', 'ready');
+    await expect(page.locator('#hint')).toContainText('Tap to wake up', { timeout: 30_000 });
+    expect(await ui<number>(page, `return u.homeSeed;`)).toBe(seed);
+    await shot(page, `01-opening-seed-${String(seed)}`);
+    await page.touchscreen.tap(200, 450);
+    await expect(page.locator('#looked')).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await shot(page, `03-your-look-seed-${String(seed)}`);
+  });
+
 test('pictures: build mode, pulled back over the marker', async ({ page }) => {
   const save = {
     intro: { step: 'done', guide: 'owliver', done: true },

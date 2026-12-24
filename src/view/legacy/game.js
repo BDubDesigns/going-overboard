@@ -265,7 +265,9 @@ const ISLAND_Z = (L.MAPS.home.length - 18) * T / 2, ISLAND_X = (L.MAPS.home[0].l
 // The home island's trees, rocks and flowers come from its seed (L.homeMap), so the save is read before the
 // world is built. A brand new island gets a new seed; an island saved before seeds keeps the first layout.
 const saved0 = store.load();
-const homeSeed = saved0 && saved0.seed ? saved0.seed : saved0 && Object.keys(saved0).some(k => k !== 'opts') ? L.HOME_SEED : L.newSeed();
+// ?seed=N on the address picks a brand new island's seed (for looking at a layout; a save's own seed wins)
+const askedSeed = +((/[?&]seed=(\d+)/.exec(location.search) || [])[1] || 0);
+const homeSeed = saved0 && saved0.seed ? saved0.seed : saved0 && Object.keys(saved0).some(k => k !== 'opts') ? L.HOME_SEED : askedSeed > 0 && askedSeed < 2147483647 ? askedSeed : L.newSeed();
 const islands = [
   { id: 'home', name: 'Home island', x: ISLAND_X, z: ISLAND_Z, theme: 'green' },
   { id: 'pebble', name: 'Pebble Rock', x: 0, z: -700, theme: 'rock' }
@@ -326,6 +328,9 @@ function buildIsland(I, idx) {
   // trees and home rocks from the map
   (g.marks.T || []).forEach(k => { const t = makeTree(I, idx, k, I.theme === 'green' ? 'green' : undefined); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
   (g.marks.P || []).forEach(k => { const t = makeTree(I, idx, k, 'pink'); t.wild = true; trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  // the low things just past where you wash up (Dec 24): stumps of trees already felled, and saplings
+  (g.marks.S || []).forEach(k => { const t = makeTree(I, idx, k, I.theme === 'green' ? 'green' : undefined); t.wild = true; t.wild0 = 'down'; asStump(t, C.REGROW); trees.push(t); L.setSolid(g, k.c, k.r, true); });
+  (g.marks.y || []).forEach(k => { const t = makeTree(I, idx, k, I.theme === 'green' ? 'green' : undefined); t.wild = true; t.wild0 = 'young'; asSapling(t); trees.push(t); L.setSolid(g, k.c, k.r, true); });
   (g.marks.R || []).forEach(k => { const rk = makeRock(idx, 'stone'); placeRock(rk, k); rk.wild = true; rocks.push(rk); });
   (g.marks.Q || []).forEach(k => { const rk = makeRock(idx, 'crystal'); placeRock(rk, k); rocks.push(rk); });
   (g.marks['*'] || []).forEach(k => blooms.push(makeBloom(I, idx, k)));
@@ -639,6 +644,44 @@ function makeRock(isl, kind) {
   return { kind: 'rock', root, body, isl, x: 0, z: 0, cell: null, s: L.newRock(kind), squash: 0, show: 1 };
 }
 // takes a tree or rock that the home island's layout put on a tile off it again (under something you built)
+// a tree as a stump (felled, `timer` seconds from growing back) or as a sapling (a tree by the next sunrise)
+function asStump(t, timer) { L.felled(t.s); t.s.timer = timer; t.pivot.visible = false; t.stump.visible = true; }
+function asSapling(t) { t.young = true; t.sap = 1; t.grow = 1; t.pivot.visible = true; t.stump.visible = false; t.pivot.scale.setScalar(0.36); }
+function asTree(t) { t.young = false; t.s.state = 'up'; t.s.hits = 0; t.s.timer = 0; t.grow = 1; t.pivot.visible = true; t.stump.visible = false; t.pivot.quaternion.identity(); t.pivot.scale.setScalar(1); }
+/* What's changed in the home island's wild since its seed laid it out (felled, dug up, grown, mined), so a
+   reload keeps it: otherwise a reload would grow every tree back at once (Brandon: nothing grows back
+   instantly). `wildCells` is what the seed put where. */
+let wildCells = [];
+function wildNow(q) {
+  if (q.kind === 'rock') return rocks.includes(q.obj) && q.obj.cell ? q.obj : null;
+  return trees.includes(q.obj) ? q.obj : null;
+}
+function wildSave() {
+  const tr = [], rk = [];
+  wildCells.forEach(q => {
+    const o = wildNow(q);
+    if (q.kind === 'rock') { if (!o) rk.push({ c: q.c, r: q.r, left: 0, gone: true }); else if (o.s.left < o.s.max) rk.push({ c: q.c, r: q.r, left: o.s.left }); return; }
+    const now = !o ? 'gone' : o.s.state === 'down' || o.s.state === 'falling' ? 'down' : o.young ? 'young' : 'up';
+    if (now !== q.kind) tr.push(now === 'down' ? { c: q.c, r: q.r, s: now, t: Math.round((o.s.state === 'down' ? o.s.timer : C.REGROW) * 10) / 10 } : { c: q.c, r: q.r, s: now });
+  });
+  return tr.length || rk.length ? { trees: tr, rocks: rk } : undefined;
+}
+function wildLoad(w) {
+  if (!w) return;
+  const g = islands[0].g;
+  (w.trees || []).forEach(e => {
+    const q = wildCells.find(x => x.kind !== 'rock' && x.c === e.c && x.r === e.r), t = q && wildNow(q); if (!t) return;
+    if (e.s === 'gone') { scene.remove(t.root); trees.splice(trees.indexOf(t), 1); L.setSolid(g, e.c, e.r, false); }
+    else if (e.s === 'down') asStump(t, Math.min(C.REGROW, e.t || C.REGROW));
+    else if (e.s === 'young') asSapling(t);
+    else asTree(t);
+  });
+  (w.rocks || []).forEach(e => {
+    const q = wildCells.find(x => x.kind === 'rock' && x.c === e.c && x.r === e.r), rk = q && wildNow(q); if (!rk) return;
+    if (e.gone) { scene.remove(rk.root); rocks.splice(rocks.indexOf(rk), 1); L.setSolid(g, e.c, e.r, false); rk.cell = null; }
+    else rk.s.left = Math.max(0, Math.min(rk.s.max, e.left | 0));
+  });
+}
 function clearWild(c, r) {
   const g = islands[0].g, t = trees.findIndex(q => q.isl === 0 && q.wild && q.cell.c === c && q.cell.r === r), k = rocks.findIndex(q => q.isl === 0 && q.wild && q.cell && q.cell.c === c && q.cell.r === r);
   if (t >= 0) { scene.remove(trees[t].root); trees.splice(t, 1); L.setSolid(g, c, r, false); }
@@ -1855,6 +1898,8 @@ function moveInput() {
 
 /* ---------------- world build ---------------- */
 islands.forEach((I, i) => buildIsland(I, i));
+wildCells = trees.filter(t => t.isl === 0 && t.wild).map(t => ({ kind: t.wild0 || 'up', c: t.cell.c, r: t.cell.r, obj: t }))
+  .concat(rocks.filter(q => q.isl === 0 && q.wild && q.cell).map(q => ({ kind: 'rock', c: q.cell.c, r: q.cell.r, obj: q })));
 const clock = L.newClock();
 layoutPebble(clock.day);
 let pebbleStale = false;
@@ -1894,6 +1939,7 @@ function start(d) {
   if (d.buffs && +d.buffs.gallop > 0) buffs.gallop = Math.min(C.TEA_MAX, +d.buffs.gallop);
   if (d.flintDry > 0) flintDry = Math.min(C.FLINT_SURE - 1, d.flintDry | 0);
   if (d.hp >= 0 && d.hp <= health.max) health.hp = d.hp > 0 ? Math.max(0.5, Math.round(d.hp * 2) / 2) : 1; // half hearts since toy 14
+  wildLoad(d.wild);
   (d.placed || []).forEach(q => {
     if (!islands[q.isl]) return;
     if (q.isl === 0) clearWild(q.c, q.r); // an island saved before seeds: its things win over the new layout
@@ -1931,7 +1977,7 @@ function start(d) {
   // everything a save holds (src/core/save.ts checks it on the way back in)
   saveData = () => wiping ? { opts: { sound: Sfx.on } } : ({ opts: { sound: Sfx.on }, intro: L.introSave(intro), cast: L.castSave(cast), tips: Object.keys(told), quests: L.cloneQuests(quests), dex: L.dexSave(dex), bar: L.cloneSlots(bar), kit: { gear: L.cloneSlots(kit.gear), wear: kit.wear.slice(), dur: Object.assign({}, kit.dur) }, hp: health.hp, look: lookPicked ? Object.assign({}, look) : undefined,
     uni: { met: uni.met, name: uni.name }, blooms: blooms.map((b, i) => b.picked ? i : -1).filter(i => i >= 0), placed: placed.map(q => ({ id: q.id, isl: q.isl, c: q.c, r: q.r, store: q.store ? L.cloneSlots(q.store) : undefined, cook: q.cook ? L.fireSave(q.cook) : undefined })),
-    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed, plaza: plaza.step === 'asked' || plaza.step === 'built' ? { step: plaza.step, c: plaza.c, r: plaza.r } : undefined,
+    buffs: { gallop: Math.round(buffs.gallop * 10) / 10 }, flintDry, isl: actor.isl, day: clock.day, t: clock.t, seed: homeSeed, wild: wildSave(), plaza: plaza.step === 'asked' || plaza.step === 'built' ? { step: plaza.step, c: plaza.c, r: plaza.r } : undefined,
     grown: trees.filter(t => t.extra).map(t => ({ c: t.cell.c, r: t.cell.r, young: !!t.young })),
     glimmer: glimmer && glimmer.cell ? { c: glimmer.cell.c, r: glimmer.cell.r, left: glimmer.s.left } : null,
     finds: drops.filter(q => q.alive && q.find && !q.mag).map(q => ({ id: q.item, isl: q.isl, x: +q.x.toFixed(2), z: +q.z.toFixed(2) })),
@@ -1958,7 +2004,7 @@ function nearestHit() {
 function nearStump() {
   let best = null;
   for (const t of trees) {
-    if (t.isl !== actor.isl || t.s.state !== 'down' || !t.stump.visible) continue;
+    if (t.isl !== actor.isl || !((t.s.state === 'down' && t.stump.visible) || (t.young && t.s.state === 'up'))) continue; // a stump, or a sapling
     const d = Math.hypot(t.x - actor.pos.x, t.z - actor.pos.z);
     if (d < C.REACH && (!best || d < best.d)) best = { kind: 'stump', t, d };
   }
@@ -1978,7 +2024,7 @@ function stopDig() { if (dig) { dig = null; pipsEl.classList.remove('on'); } }
 function stepDig(dt, inp) {
   if (!dig) return;
   const t = dig.t;
-  if (actor.mode !== 'walk' || inp.m > 0.15 || menuOpen || talkOn() || build.on || t.s.state !== 'down' || !trees.includes(t) || Math.hypot(t.x - actor.pos.x, t.z - actor.pos.z) > C.REACH + 0.6 || !L.equipped(kit, 'shovel')) { stopDig(); return; }
+  if (actor.mode !== 'walk' || inp.m > 0.15 || menuOpen || talkOn() || build.on || (t.s.state !== 'down' && !t.young) || !trees.includes(t) || Math.hypot(t.x - actor.pos.x, t.z - actor.pos.z) > C.REACH + 0.6 || !L.equipped(kit, 'shovel')) { stopDig(); return; }
   dig.k += dt; dig.beat += dt;
   if (dig.beat >= C.DIG_TIME / DIG_PIPS) { // a scoop of sand over your shoulder
     dig.beat = 0;
@@ -1996,7 +2042,7 @@ function digUp(t) {
   chips(new THREE.Vector3(t.x, L.HEIGHT.grass + 0.3, t.z), 0, 0, P.trunk, 8);
   scene.remove(t.root); trees.splice(trees.indexOf(t), 1); L.setSolid(g, t.cell.c, t.cell.r, false);
   shake = Math.min(1, shake + 0.25); Sfx.pop(4); log('dig.done', { c: t.cell.c, r: t.cell.r });
-  tellOnce('dugTip', 'Stump gone for good. That tile is clear now', 3);
+  tellOnce('dugTip', (t.young ? 'Sapling' : 'Stump') + ' gone for good. That tile is clear now', 3);
 }
 function nearBench() {
   let best = null;
@@ -2244,9 +2290,15 @@ function setGlimmer(k, left) {
   if (left !== undefined) glimmer.s.left = Math.max(0, Math.min(glimmer.s.max, left | 0));
 }
 function islandNews() {
-  const I = islands[0], g = I.g, news = [];
-  // yesterday's saplings are trees now
+  const news = [];
+  return islandFinds(news);
+}
+// yesterday's saplings are trees now (every sunrise, news or not)
+function growSaplings() {
   trees.forEach(t => { if (t.young) { t.young = false; t.grow = 0; t.pivot.scale.setScalar(0.01); if (actor.isl === 0) for (let i = 0; i < 6; i++) spawn('leaf', t.x, L.HEIGHT.grass + 0.5, t.z, (Math.random() - 0.5) * 2, 2.2, (Math.random() - 0.5) * 2, 1, t.leafCol); } });
+}
+function islandFinds(news) {
+  const I = islands[0], g = I.g;
   setGlimmer(null);
   const here = actor.isl === 0 ? L.cellAt(g, actor.pos.x, actor.pos.z) : null;
   const awayFromYou = (c, r) => !here || Math.abs(here.c - c) + Math.abs(here.r - r) > 2;
@@ -2279,6 +2331,7 @@ function newDay() {
   L.questDay(quests, clock.day); // the double pay comes back
   rocks.forEach(rk => { if (rk.isl === 0 && !rk.rare && L.refillRock(rk.s)) { rk.show = 0.2; spawn('star', rk.x, rk.root.position.y + 1, rk.z, 0, 2, 0, 0.6); } });
   if (actor.isl === PEBBLE) pebbleStale = true; else layoutPebble(clock.day);
+  growSaplings();
   const news = newsOff ? [] : islandNews();
   if (regrowBlooms() && !newsOff) news.push('the starflowers bloomed again');
   const back = seaGivesBack(); if (back) news.push(back);
@@ -3958,7 +4011,7 @@ function plazaBlock(c, r) {
   if (!t || t === 'dock' || !I.onFoot(c, r)) return 'water';
   if ((g.marks.D || []).some(k => Math.abs(k.c - c) <= 1 && Math.abs(k.r - r) <= 1)) return 'dock';
   const tr = trees.find(q => q.isl === 0 && q.cell.c === c && q.cell.r === r);
-  if (tr) return tr.s.state === 'down' ? 'stump' : 'tree'; // a stump has to be dug up (the Shovelboard)
+  if (tr) return tr.s.state === 'down' ? 'stump' : tr.young ? 'sapling' : 'tree'; // stumps and saplings are dug up (the Shovelboard)
   const rk = rocks.find(q => q.isl === 0 && q.cell && q.cell.c === c && q.cell.r === r);
   if (rk) return rk.s.left > 0 ? 'rock' : ''; // mined out counts as clear
   const pq = placedAt(0, c, r); if (pq && pq.id !== PZ.sign) return 'thing';
@@ -3995,7 +4048,7 @@ function aimPlaza(front, tt) {
 // what's in the way, in words: "2 trees and a rock"
 function plazaWhat(blocks) {
   const n = k => blocks.filter(b => b === k).length, out = [];
-  [['tree', 'a tree', 'trees'], ['stump', 'a stump', 'stumps'], ['rock', 'a rock', 'rocks'], ['thing', 'something you built', 'things you built']].forEach(([k, one, many]) => { const m = n(k); if (m) out.push(m === 1 ? one : m + ' ' + many); });
+  [['tree', 'a tree', 'trees'], ['stump', 'a stump', 'stumps'], ['sapling', 'a sapling', 'saplings'], ['rock', 'a rock', 'rocks'], ['thing', 'something you built', 'things you built']].forEach(([k, one, many]) => { const m = n(k); if (m) out.push(m === 1 ? one : m + ' ' + many); });
   return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out[0] || '';
 }
 function actPlaza() {

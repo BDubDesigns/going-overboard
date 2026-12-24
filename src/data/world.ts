@@ -2,6 +2,7 @@ import type { GameDataInput } from './schema';
 // The islands, one character per tile. North is the top row.
 //  ~ water   s sand   g grass   c stone ground   D dock   B boat mooring (water)
 //  T tree    R rock (home rocks refill each day)  f flowers   @ start   W workbench
+//  S stump (a tree already felled)   y sapling (a tree by the next sunrise)
 //  r river (water a unicorn can leap)   P blossom tree   Q crystal rock (refills each day)
 //  * starflowers (grow only across the river)   U where your unicorn first waits
 // The home island grew 10 rows to the south for Starflower Meadow, then 8 columns to the east (Dec 21, the
@@ -66,6 +67,8 @@ export const ground: GameDataInput['world']['ground'] = {
   c: 'stone',
   D: 'dock',
   T: 'grass',
+  S: 'grass',
+  y: 'grass',
   R: 'grass',
   f: 'grass',
   '@': 'grass',
@@ -109,10 +112,13 @@ export const wild: GameDataInput['world']['wild'] = {
   flowers: [4, 7], // flower patches
   apart: 4, // cluster centres at least this far apart (tiles)
   clear: 2, // tiles kept clear round the start and the workbench
-  // open ground round where you wash up, in tiles: a 3x3 patch (Brandon, Dec 21), plus two more tiles toward the
-  // camera (Dec 24: the close-up on the sand looked through a faded tree crown that filled the screen). Trees and
-  // rocks stand round it as usual, so a plaza there still needs clearing; one further off between the camera and
-  // you or Owliver goes see-through
-  wake: { side: 1, behind: 1, toCamera: 3 },
+  // open ground round where you wash up, in tiles: a 3x3 patch (Brandon, Dec 21). Trees and rocks stand round it
+  // as usual, so a plaza there still needs clearing; one between the camera and you or Owliver goes see-through
+  wake: { side: 1, behind: 1, toCamera: 1 },
+  // the rows just past the patch toward the camera get only low things (Brandon, Dec 24: a full-size tree there
+  // filled the close-up, but a clear 3x5 was far too much open ground): stumps, saplings and rocks, short enough
+  // that the close-up stays clear, and all still to be cleared for a plaza. `fill` of those tiles get one each;
+  // `stump` and `sapling` are the chances of each (the rest are rocks). Never walls anything off.
+  front: { rows: 2, fill: [3, 5], stump: 0.4, sapling: 0.3 },
   nearStart: [2, 5], // at least two trees this near the start (for the first job: chop a tree)
 };

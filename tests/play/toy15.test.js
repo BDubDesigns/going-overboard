@@ -86,8 +86,9 @@ assert(/Meet the new castaway/.test(pillT()),'the pill: '+pillT());
 for(let i=0;i<10&&ui.talk;i++){ui.nextTalk();ui.nextTalk();frame();}
 // walk up to him and talk
 for(let i=0;i<200&&ui.npcOf('payne').walk;i++)frame();
-A.pos.set(pg.pos.x,A.pos.y,pg.pos.z+1.3);frame(3);
-assert(ui.target&&ui.target.kind==='guide'&&ui.target.who===pg,'you can talk to him');
+// stand beside him on whichever side he's the nearest thing (a tree or a stump may stand on another)
+for(const [dx,dz] of [[0,1.3],[0,-1.3],[1.3,0],[-1.3,0],[0.9,0.9],[-0.9,0.9]]){if(!L.canStand(ui.islands[0].g,pg.pos.x+dx,pg.pos.z+dz))continue;A.pos.set(pg.pos.x+dx,A.pos.y,pg.pos.z+dz);frame(3);if(ui.target&&ui.target.who===pg)break;}
+assert(ui.target&&ui.target.kind==='guide'&&ui.target.who===pg,'you can talk to him ('+(ui.target&&ui.target.kind)+')');
 g.key(' ',true);g.key(' ',false);frame(10);
 assert(ui.talk&&ui.talk.who===pg&&doc.getElementById('talkn').textContent==='Emperor Payne Gwenn','his own speech bubble');
 assert(pg.speaking&&pg.look.jaw.rotation.x>=0,'his beak moves as he talks');
@@ -99,7 +100,8 @@ ui.openCraft();ui.setTab('home');assert(doc.querySelector('#cards [data-id="thro
 ui.craftItem('throne');ui.closeSheet();frame(3);
 assert(L.countOf(ui.bar,'throne')===1,'a throne in your bar');assert(/0?1\/1/.test(pillT())&&/throne/i.test(pillT()),'the pill shows you have it: '+pillT());
 // give it to him
-A.pos.set(pg.pos.x,A.pos.y,pg.pos.z+1.3);frame(3);
+// stand beside him on whichever side he's the nearest thing (a tree or a stump may stand on another)
+for(const [dx,dz] of [[0,1.3],[0,-1.3],[1.3,0],[-1.3,0],[0.9,0.9],[-0.9,0.9]]){if(!L.canStand(ui.islands[0].g,pg.pos.x+dx,pg.pos.z+dz))continue;A.pos.set(pg.pos.x+dx,A.pos.y,pg.pos.z+dz);frame(3);if(ui.target&&ui.target.who===pg)break;}
 g.key(' ',true);g.key(' ',false);frame(3);
 assert(ui.talk&&ui.talk.lines[0]===P.thanks[0],'thank you, sort of');
 assert.strictEqual(L.countOf(ui.bar,'throne'),0,'he took the throne');

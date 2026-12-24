@@ -70,3 +70,58 @@ test('the opening: the camera always sees you and Owliver', () => {
     assert.strictEqual(g.errs.length, 0, g.errs.join(' | '));
   }
 }, 60_000); // six whole openings
+
+// Just past where you wash up, toward the camera (Brandon, Dec 24): only low things, stumps, saplings and rocks.
+// The close-up stays clear, but a plaza there still has to be cleared: the Shovelboard digs stumps and saplings.
+// A stump left alone grows back after a day, a sapling is a tree by the next sunrise, and a reload keeps it all.
+test('the low things in front of you: stumps, saplings, rocks; cleared like any other; kept by a reload', () => {
+  let seen = { stump: 0, sapling: 0, rock: 0 };
+  for (const seed of [1, 2, 3, 77, 4242]) {
+    const g = boot(undefined, { seed }), { ui } = g, L = ui.L, H = ui.islands[0].g;
+    const me = L.cellAt(H, ui.actor.pos.x, ui.actor.pos.z);
+    const front = k => Math.abs(k.c - me.c) <= 1 && k.r - me.r >= 2 && k.r - me.r <= 3;
+    const trees = ui.trees.filter(t => t.isl === 0 && front(t.cell)), rocks = ui.rocks.filter(r => r.isl === 0 && r.cell && front(r.cell));
+    assert(trees.length + rocks.length >= 3, 'seed ' + seed + ': the strip in front has things in it');
+    for (const t of trees) {
+      assert(t.s.state === 'down' || t.young, 'seed ' + seed + ': no full-size tree in front of you');
+      assert.strictEqual(ui.plazaBlock(t.cell.c, t.cell.r), t.young ? 'sapling' : 'stump', 'it has to be cleared for a plaza');
+      if (t.young) seen.sapling++; else seen.stump++;
+    }
+    for (const r of rocks) { assert.strictEqual(ui.plazaBlock(r.cell.c, r.cell.r), 'rock'); seen.rock++; }
+    assert.strictEqual(g.errs.length, 0, g.errs.join(' | '));
+  }
+  assert(seen.stump && seen.sapling && seen.rock, 'stumps, saplings and rocks all turn up: ' + JSON.stringify(seen));
+
+  // a seed with a sapling and a stump in front: dig the sapling, leave the stump, fell a tree, mine a rock, reload
+  const seed = [1, 2, 3, 77, 4242, 5, 6, 7, 8, 9].find(s => { const g = boot(undefined, { seed: s }); return g.ui.trees.some(t => t.young) && g.ui.trees.some(t => t.s.state === 'down'); });
+  const g = boot({ intro: INTRO_DONE, day: 1, t: 100, seed, kit: { gear: [{ id: 'axe', n: 1 }, { id: 'pick', n: 1 }, null, null, { id: 'shovel', n: 1 }], wear: [], dur: {} } });
+  const { ui, frame } = g, L = ui.L, A = ui.actor, H = ui.islands[0].g;
+  ui.castOff = true; ui.crabPause = true; ui.newsOff = true;
+  const sap = ui.trees.find(t => t.young), stump = ui.trees.find(t => t.s.state === 'down' && t.wild0 === 'down');
+  const standBy = t => { for (const [dx, dz] of [[0, 1.1], [0, -1.1], [1.1, 0], [-1.1, 0]]) { if (L.canStand(H, t.x + dx, t.z + dz)) { A.pos.set(t.x + dx, A.pos.y, t.z + dz); frame(2); return true; } } return false; };
+  assert(standBy(sap) && ui.nearStump() && ui.nearStump().t === sap, 'the Shovelboard can dig a sapling');
+  ui.startDig(sap); frame(Math.ceil(L.C.DIG_TIME / 0.016) + 10);
+  assert(!ui.trees.includes(sap) && !L.isSolid(H, sap.cell.c, sap.cell.r), 'dug up: the tile is clear');
+  const tree = ui.trees.find(t => t.isl === 0 && t.wild && t.s.state === 'up' && !t.young);
+  tree.s.state = 'falling'; frame(120);
+  assert.strictEqual(tree.s.state, 'down', 'a tree felled');
+  const rock = ui.rocks.find(r => r.isl === 0 && r.wild && r.cell); rock.s.left = 1;
+  const snap = g.snap();
+  const back = boot(snap), u2 = back.ui;
+  back.frame(3);
+  const at = (list, k) => list.find(q => q.isl === 0 && q.cell && q.cell.c === k.c && q.cell.r === k.r);
+  assert(!at(u2.trees, sap.cell), 'a reload: the dug-up sapling stays gone');
+  assert.strictEqual(at(u2.trees, stump.cell).s.state, 'down', 'the stump is still a stump');
+  assert.strictEqual(at(u2.trees, tree.cell).s.state, 'down', 'the tree you felled is still down');
+  assert.strictEqual(at(u2.rocks, rock.cell).s.left, 1, 'the rock is still mined');
+  // left alone, a stump grows back after a day; a sapling is a tree by the next sunrise
+  const g3 = boot(undefined, { seed }), u3 = g3.ui;
+  const st3 = u3.trees.find(t => t.s.state === 'down'), sp3 = u3.trees.find(t => t.young);
+  assert(st3.s.timer >= L.C.REGROW * 0.99, 'a starting stump has a whole day to go');
+  u3.newDay(); g3.frame(2);
+  assert(!sp3.young && sp3.s.state === 'up', 'by the next sunrise the sapling is a tree');
+  st3.s.timer = 0.01; g3.frame(90);
+  assert.strictEqual(st3.s.state, 'up', 'and the stump, its day up, grows back');
+  const errs = [g, back, g3].flatMap(x => x.errs);
+  assert.strictEqual(errs.length, 0, 'no errors: ' + errs.join(' | '));
+}, 120_000);

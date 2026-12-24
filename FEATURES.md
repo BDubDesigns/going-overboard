@@ -38,8 +38,9 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
   the grid from the island's seed, with each tree its own size and turn. The save keeps the seed, so the
   island stays the same. Nothing ever walls a spot off or blocks the way to the dock; the start, the workbench
   and the river bank stay clear, and a couple of trees stand near the start.
-- Where you wash up there's always a little open patch (3x3, plus two more tiles toward the camera so the
-  close-up on the sand is clear); trees and rocks stand round it as anywhere else.
+- Where you wash up there's always a little 3x3 open patch; trees and rocks stand round it as anywhere else.
+  The two rows just past it toward the camera hold only low things (3 to 5 stumps, saplings and rocks, by the
+  island's seed), so the close-up on the sand stays clear and that ground still needs clearing for a plaza.
 
 ## The plaza
 
@@ -98,8 +99,11 @@ Numbers (costs, caps, timings) live in `src/data/`; this file names them only wh
 
 - Chop trees for wood (the sturdy axe takes fewer hits). Felled trees leave stumps, which grow back into trees
   after a whole game day.
-- Dig up a stump with the Shovelboard (a shuffleboard cue with a scoop taped on): tap at it and stay put for
-  about 4.5 seconds. Walk away and it stops, nothing lost. A dug-up stump is gone for good and its tile is clear.
+- Dig up a stump or a sapling with the Shovelboard (a shuffleboard cue with a scoop taped on): tap at it and
+  stay put for about 4.5 seconds. Walk away and it stops, nothing lost. What you dig up is gone for good and its
+  tile is clear.
+- A reload keeps the island as you left it: trees you felled stay stumps (on their own clock), what you dug up
+  stays gone, and mined rocks stay mined until the next sunrise.
 - Mine rocks for stone, sometimes crystal; any rock hit has a small chance of flint.
 - Drops (logs, stones, crystals, shells, creature drops) fly out and come to you when you walk over them.
 - Pick starflowers in Starflower Meadow, across the river.

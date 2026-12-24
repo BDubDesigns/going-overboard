@@ -90,6 +90,19 @@ export const saveSchema = z
     isl: nat,
     /** The home island's seed: its trees, rocks and flowers (src/core/rules.ts homeMap). */
     seed: int.positive(),
+    /** What's changed in the home island's wild since its seed laid it out: trees felled, dug up or grown,
+        and rocks mined or paved over (so a reload never grows them all back at once). */
+    wild: z.strictObject({
+      trees: z.array(
+        z.strictObject({
+          c: int,
+          r: int,
+          s: z.enum(['gone', 'down', 'young', 'up']),
+          t: z.number().min(0).optional(),
+        }),
+      ),
+      rocks: z.array(z.strictObject({ c: int, r: int, left: nat, gone: z.boolean().optional() })),
+    }),
     /** The plaza (src/data/plaza.ts): its sign handed over, or put up with the square round (c,r). */
     plaza: z.strictObject({ step: z.enum(['asked', 'built']), c: int, r: int }),
     day: int.min(1),

@@ -319,6 +319,31 @@ export function createRules(data: GameData) {
       const d = Math.sqrt(rand.next()) * spread;
       return { c: Math.round(o.c + Math.cos(a) * d), r: Math.round(o.r + Math.sin(a) * d) };
     };
+    // just past the wake patch toward the camera: only low things (stumps, saplings, rocks), short enough that
+    // the close-up stays clear. They may touch each other (they're low), but never wall anything off.
+    if (wake) {
+      const F = Wd.front,
+        z = Wd.wake,
+        strip: Cell[] = [];
+      for (let dr = z.toCamera + 1; dr <= z.toCamera + F.rows; dr++)
+        for (let dc = -z.side; dc <= z.side; dc++) strip.push({ c: wake.c + dc, r: wake.r + dr });
+      let n = count(F.fill);
+      for (const k of shuffled(strip, () => rand.next())) {
+        if (n <= 0) break;
+        if (rows[k.r]?.[k.c] !== 'g' || !foot[`${k.c},${k.r}`] || bank(k) || kept(k)) continue;
+        const roll = rand.next(),
+          ch = roll < F.stump ? 'S' : roll < F.stump + F.sapling ? 'y' : 'R';
+        setSolid(g, k.c, k.r, true);
+        const now = reachCount(g, start.c, start.r);
+        if (now !== reach - 1 || (dock && !path(g, start, dock))) {
+          setSolid(g, k.c, k.r, false);
+          continue;
+        }
+        reach = now;
+        (rows[k.r] as string[])[k.c] = ch;
+        n--;
+      }
+    }
     // two trees near the start, for the first job
     let near = 0;
     for (const k of shuffled(open, () => rand.next())) {
